@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.22
+
+Compatibility axes: two additive entry points, `/guide` and `/guide/react`; two new backend
+contracts, `command-center.tutorial_progress@v1` and `command-center.tutorial_step_action@v1`, with
+schemas and fixtures; additive SDK message keys for the guide and the step card. No existing export,
+contract, iframe protocol, theme token or stored field changes. No platform rollout: an application
+that adopts tutorials implements the two contracts in its own backend.
+
+- Publish the guided tutorial engine (SDK ADR 020): tutorial definitions, the walkthrough over an
+  application's own `data-onboarding-anchor` elements, panel placement, a zustand-compatible state
+  creator and a store without zustand, step status helpers, `GuideLayer`, `GuideStepList`,
+  `TutorialStepView`, `TutorialStepCard` and `TutorialStatusMark`.
+- Add `createTutorialProgressClient` and strict parsers for the two contracts. The application names
+  its base path and sends through its own transport; the SDK knows no backend path.
+- Add checks for applications' tests: declared anchors, path anchors, and the wording rules.
+- Add the `guide/build-application-tutorial` packaged skill and the Guided tutorials guide.
+
 ## 0.5.21
 
 - `fetchFastApi` waits for delegated credentials while a FastAPI runtime starts, including when

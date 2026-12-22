@@ -1,0 +1,12 @@
+{
+  "steps": [
+    {
+      "key": "ExploreTables",
+      "scope": "user",
+      "completed_at": null,
+      "completed_how": null,
+      "answer": null,
+      "turned_off": false
+    }
+  ]
+}

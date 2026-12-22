@@ -181,6 +181,48 @@
           "fixtures/invalid/bulk-action-preflight-v1.invalid-blockers.json"
         ]
       }
+    },
+    {
+      "contract": "command-center.tutorial_progress@v1",
+      "id": "urn:mainsequence:command-center-sdk:schema:tutorial-progress:v1",
+      "file": "schemas/tutorial-progress-v1.schema.json",
+      "npmPath": "@dev-mainsequence/command-center-sdk/contracts/schemas/tutorial-progress-v1.schema.json",
+      "role": "backend-response",
+      "typescript": {
+        "entrypoint": "@dev-mainsequence/command-center-sdk/guide",
+        "type": "TutorialProgress"
+      },
+      "fixtures": {
+        "valid": [
+          "fixtures/valid/tutorial-progress-v1.steps.json",
+          "fixtures/valid/tutorial-progress-v1.empty.json"
+        ],
+        "invalid": [
+          "fixtures/invalid/tutorial-progress-v1.completed-how-without-time.json",
+          "fixtures/invalid/tutorial-progress-v1.uppercase-key.json"
+        ]
+      }
+    },
+    {
+      "contract": "command-center.tutorial_step_action@v1",
+      "id": "urn:mainsequence:command-center-sdk:schema:tutorial-step-action:v1",
+      "file": "schemas/tutorial-step-action-v1.schema.json",
+      "npmPath": "@dev-mainsequence/command-center-sdk/contracts/schemas/tutorial-step-action-v1.schema.json",
+      "role": "backend-request",
+      "typescript": {
+        "entrypoint": "@dev-mainsequence/command-center-sdk/guide",
+        "type": "TutorialStepActionRequest"
+      },
+      "fixtures": {
+        "valid": [
+          "fixtures/valid/tutorial-step-action-v1.mark-done.json",
+          "fixtures/valid/tutorial-step-action-v1.answer.json"
+        ],
+        "invalid": [
+          "fixtures/invalid/tutorial-step-action-v1.answer-missing.json",
+          "fixtures/invalid/tutorial-step-action-v1.answer-with-mark-done.json"
+        ]
+      }
     }
   ]
 }

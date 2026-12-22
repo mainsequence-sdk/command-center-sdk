@@ -1,0 +1,4 @@
+interface:
+  display_name: "Build Application Tutorial"
+  short_description: "Teach the application with a guided tutorial"
+  default_prompt: "Use $build-application-tutorial to add or review a guided tutorial that this application runs inside itself, with progress kept by its own backend."

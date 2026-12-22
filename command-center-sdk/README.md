@@ -57,7 +57,8 @@ readiness check, and proxy setup before a top-level Vite application makes API r
 - [Public API map](./docs/public-api.md): every supported entrypoint, CSS export, runtime boundary,
   and compatibility rule.
 - [Build guides](./docs/navigation.md): navigation, [layout](./docs/application-layout.md),
-  [feedback](./docs/application-feedback.md), and [resources](./docs/resources.md).
+  [feedback](./docs/application-feedback.md), [resources](./docs/resources.md), and
+  [guided tutorials](./docs/guided-tutorials.md).
 - [Integration guides](./docs/themes.md): themes, [static-site embeds](./docs/static-site-embeds.md),
   [backend contracts](./docs/backend-contracts.md), and
   [application documentation](./docs/application-documentation.md).
@@ -135,6 +136,10 @@ error normalization stay outside the resource definition.
 - `/views`: React resource lists, details (with keyboard-accessible tabs that move what does not
   fit into a More menu), summaries, pickers, side-by-side transfer lists, tables, cards, pagination,
   and action UI.
+- `/guide` and `/guide/react`: guided tutorials an application runs inside itself: tutorial
+  definitions, the walkthrough engine over the application's own anchors, the guide's state, step
+  cards, and a client for the progress the application's own backend keeps
+  (`command-center.tutorial_progress@v1`).
 - `/contracts`: ordered migration helpers.
 - `/contracts/manifest.json`, `/contracts/schemas/*`, and `/contracts/fixtures/*`: the versioned
   backend-facing JSON Schema bundle and conformance fixtures.

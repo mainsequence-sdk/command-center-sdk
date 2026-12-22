@@ -190,6 +190,25 @@ Preflight returns the execution decision:
 Domain-specific preflight properties are allowed and preserved in the raw result. The base fields
 above retain their documented meaning.
 
+## Guided tutorial progress (SDK 0.5.22)
+
+`command-center.tutorial_progress@v1` and `command-center.tutorial_step_action@v1` are implemented
+by an application's own backend, never by the platform (SDK ADR 020). The application chooses a base
+path; its backend serves `GET <basePath>/`, which returns the progress, and
+`POST <basePath>/steps/<step key>/`, which takes one action and returns the progress again.
+
+- The backend identifies the person itself, as it does for every other request; the request never
+  names them.
+- It lists only steps with a record: the Organization's for organization steps and the caller's own
+  for user steps. `turned_off` is always the caller's own.
+- `completed_how` is `recorded` when the backend saw what completes the step and `marked` when a
+  person marked it; it is null exactly when `completed_at` is.
+- `redo` clears the completion and the answer; `answer` records the answer to the step's question
+  and comes only with that action.
+- Who may act on an organization step is the backend's decision.
+
+See [Guided tutorials](./guided-tutorials.md) for the browser side.
+
 ## Resolve the bundle
 
 After installing a pinned SDK version, resolve the manifest through the package export:

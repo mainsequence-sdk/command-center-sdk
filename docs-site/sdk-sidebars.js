@@ -28,6 +28,7 @@ const sdkSidebars = {
         "application-feedback",
         "application-controls",
         "resources",
+        "guided-tutorials",
       ],
     },
     {
@@ -69,6 +70,7 @@ const sdkSidebars = {
             "adr/adr-sdk-016-transfer-list",
             "adr/adr-sdk-017-machine-session-for-local-development",
             "adr/adr-sdk-019-locale-transport-and-control-localization",
+            "adr/adr-sdk-020-guided-tutorials",
           ],
         },
       ],
