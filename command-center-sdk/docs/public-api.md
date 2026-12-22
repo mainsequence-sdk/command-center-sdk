@@ -49,6 +49,8 @@ framework integrations do not affect the application.
 | `/embed/react` | React + DOM | Managed `StaticSiteIframe` host component with live locale updates |
 | `/localization` | Framework-neutral | Locale normalization/fallback, typed message keys and English defaults |
 | `/localization/react` | React | `CommandCenterLocalizationProvider` and `useSdkTranslation` for SDK-owned messages |
+| `/guide` | Framework-neutral; DOM where it reads the page | Tutorial definitions, the walkthrough engine, panel placement, the guide's state creator and store, step status, the tutorial progress client and contract parsers, and checks for tests |
+| `/guide/react` | React + DOM | `GuideLayer`, `GuideStepList`, `TutorialStepView`, `TutorialStepCard`, `TutorialStatusMark` and `useTutorialGuide` |
 | `/vite` | Node, in a Vite dev server | `platformRequestProxy()`: a top-level local page's platform requests, sent with the developer's token during local development. `localAgentProxy()`: a chat's routes to an Agent run with `ms-tau` in local mode on this machine |
 | `/contracts` | Framework-neutral | Ordered migration helper for versioned SDK payloads |
 | `/contracts/manifest.json` | JSON | Canonical backend contract catalog |

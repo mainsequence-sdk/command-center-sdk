@@ -1,6 +1,6 @@
 {
   "name": "@dev-mainsequence/command-center-sdk",
-  "version": "0.5.21",
+  "version": "0.5.22",
   "private": false,
   "description": "The framework-neutral SDK for building Command Center-compatible resource applications, navigation, layouts, themes, feedback, and embeds.",
   "type": "module",
@@ -121,6 +121,14 @@
     "./localization/react": {
       "types": "./dist/localization/react.d.ts",
       "import": "./dist/localization/react.js"
+    },
+    "./guide": {
+      "types": "./dist/guide/index.d.ts",
+      "import": "./dist/guide/index.js"
+    },
+    "./guide/react": {
+      "types": "./dist/guide/react/index.d.ts",
+      "import": "./dist/guide/react/index.js"
     }
   },
   "publishConfig": {

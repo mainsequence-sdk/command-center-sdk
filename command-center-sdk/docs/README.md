@@ -57,6 +57,9 @@ action examples.
   terminal failure presentation.
 - [Application controls](./application-controls.md) covers buttons, badges, labels, labelled
   fields, inputs, and textareas that inherit the SDK's theme, focus, and touch rules.
+- [Guided tutorials](./guided-tutorials.md) covers tutorials an application teaches inside
+  itself: walkthroughs over its own components, questions, step cards, and progress kept by its own
+  backend.
 
 ### Theme or embed an application
 
@@ -144,6 +147,7 @@ specific consuming-application task.
 | Compose a responsive page | [Application layout](./application-layout.md) | `layout/compose-command-center-page` |
 | Present startup or reconnect progress | [Application feedback](./application-feedback.md) | `feedback/build-application-loading-flow` |
 | Compose actions and labelled fields | [Application controls](./application-controls.md) | `controls/compose-command-center-controls` |
+| Teach the application with a guided tutorial | [Guided tutorials](./guided-tutorials.md) | `guide/build-application-tutorial` |
 | Adapt an external backend | [Resources](./resources.md#adapt-a-backend) | `resource/adapt-resource-backend` |
 | Build a resource list | [Resources](./resources.md#build-a-resource-list) | `views/build-resource-list` |
 | Build a resource detail | [Resources](./resources.md#build-a-resource-detail) | `views/build-resource-detail` |

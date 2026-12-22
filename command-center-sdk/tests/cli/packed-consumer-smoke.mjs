@@ -76,6 +76,19 @@ try {
   assert.deepEqual(packageJson.exports["./localization/react"], {
     types: "./dist/localization/react.d.ts", import: "./dist/localization/react.js",
   });
+  assert.deepEqual(packageJson.exports["./guide"], {
+    types: "./dist/guide/index.d.ts", import: "./dist/guide/index.js",
+  });
+  assert.deepEqual(packageJson.exports["./guide/react"], {
+    types: "./dist/guide/react/index.d.ts", import: "./dist/guide/react/index.js",
+  });
+  const guide = await import(pathToFileURL(join(extractedPackage, "dist/guide/index.js")));
+  assert.equal(guide.guideAnchorAttribute, "data-onboarding-anchor");
+  assert.deepEqual(guide.parseTutorialStepAction({ action: "answer", scope: "user", answer: "own" }), {
+    action: "answer", scope: "user", answer: "own",
+  });
+  await readFile(join(extractedPackage, "contracts", "schemas", "tutorial-progress-v1.schema.json"), "utf8");
+  await readFile(join(extractedPackage, "agent_scaffold", "skills", "guide", "build-application-tutorial", "SKILL.md"), "utf8");
   const locale = await import(pathToFileURL(join(extractedPackage, "dist/localization/index.js")));
   assert.equal(locale.resolveCommandCenterLocale("de-AT", ["en", "de"]), "de");
   assert.equal(locale.formatSdkEnglishMessage("selectionCount", { count: 2 }), "2 selected");
@@ -291,11 +304,13 @@ try {
     await realpath(join(extractedPackage, "contracts", "manifest.json")),
   );
   assert.equal(contractManifest.format, "command-center-contract-manifest@v1");
-  assert.equal(contractManifest.schemas.length, 6);
+  assert.equal(contractManifest.schemas.length, 8);
   const contractIds = new Set(contractManifest.schemas.map((contract) => contract.contract));
   for (const contractId of [
     "command-center.resource_discovery@v1",
     "command-center.static_site_iframe@v1",
+    "command-center.tutorial_progress@v1",
+    "command-center.tutorial_step_action@v1",
   ]) {
     assert.equal(contractIds.has(contractId), true, `${contractId} should be packaged`);
   }
@@ -330,7 +345,7 @@ try {
     (await readdir(managedRoot, { withFileTypes: true })).filter(
       (entry) => entry.isDirectory() && !entry.name.startsWith("."),
     ).length,
-    11,
+    12,
   );
   const navigationSkillRoot = join(
     managedRoot,

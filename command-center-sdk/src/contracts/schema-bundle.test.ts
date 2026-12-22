@@ -21,6 +21,14 @@ import {
   RESOURCE_DISCOVERY_CONTRACT,
 } from "../resource/types.js";
 import { parseResourceDiscovery } from "../resource/discovery.js";
+import {
+  parseTutorialProgress,
+  parseTutorialStepAction,
+  TUTORIAL_PROGRESS_CONTRACT,
+  TUTORIAL_PROGRESS_SCHEMA_ID,
+  TUTORIAL_STEP_ACTION_CONTRACT,
+  TUTORIAL_STEP_ACTION_SCHEMA_ID,
+} from "../guide/progress.js";
 
 interface ContractManifestEntry {
   contract: string;
@@ -88,6 +96,8 @@ describe("published contract schema bundle", () => {
       RESOURCE_DISCOVERY_CONTRACT,
       RESOURCE_BULK_ACTION_EXECUTION_CONTRACT,
       RESOURCE_BULK_ACTION_PREFLIGHT_CONTRACT,
+      TUTORIAL_PROGRESS_CONTRACT,
+      TUTORIAL_STEP_ACTION_CONTRACT,
     ]);
 
     const ids = manifest.schemas.map((entry) => entry.id);
@@ -187,6 +197,25 @@ describe("published contract schema bundle", () => {
     });
     preflight.fixtures.invalid.forEach((fixture) => {
       expect(() => parseBulkActionPreflight(readJson(fixture))).toThrow();
+    });
+  });
+
+  it("keeps tutorial progress fixtures aligned with the public runtime parsers", () => {
+    const contracts = [
+      [TUTORIAL_PROGRESS_CONTRACT, TUTORIAL_PROGRESS_SCHEMA_ID, parseTutorialProgress],
+      [TUTORIAL_STEP_ACTION_CONTRACT, TUTORIAL_STEP_ACTION_SCHEMA_ID, parseTutorialStepAction],
+    ] as const;
+
+    contracts.forEach(([contract, id, parse]) => {
+      const entry = manifest.schemas.find((candidate) => candidate.contract === contract)!;
+
+      expect(entry.id).toBe(id);
+      entry.fixtures.valid.forEach((fixture) => {
+        expect(() => parse(readJson(fixture)), fixture).not.toThrow();
+      });
+      entry.fixtures.invalid.forEach((fixture) => {
+        expect(() => parse(readJson(fixture)), fixture).toThrow();
+      });
     });
   });
 

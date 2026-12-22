@@ -138,7 +138,34 @@ export const sdkEnglishMessages = {
   "addSelected": "Add selected {{itemLabel}}",
   "addAllShown": "Add all shown {{itemLabel}}",
   "removeSelected": "Remove selected {{itemLabel}}",
-  "removeAllShown": "Remove all shown {{itemLabel}}"
+  "removeAllShown": "Remove all shown {{itemLabel}}",
+
+  "guideStepOf": "Step {{current}} of {{total}}",
+  "guideClose": "End the guide",
+  "guideNext": "Next",
+  "guideShowSteps": "Show all steps",
+  "guideHideSteps": "Hide steps",
+  "guideWayFirst": "First: {{instruction}}",
+  "tutorialStepOf": "Step {{current}} of {{total}}",
+  "tutorialStage": "Stage {{number}} · {{tutorial}}",
+  "tutorialWhy": "Why do this?",
+  "tutorialPreviousStep": "Previous step",
+  "tutorialNextStep": "Next step",
+  "tutorialMinimize": "Minimize",
+  "tutorialGuidePaused": "Guide paused",
+  "tutorialStatusTodo": "To do",
+  "tutorialStatusInProgress": "In progress",
+  "tutorialStatusFailed": "Failed",
+  "tutorialStatusDone": "Done",
+  "tutorialStatusTurnedOff": "Turned off",
+  "tutorialStatusWaitingForSignIn": "Waiting for sign-in",
+  "tutorialTakeMeThere": "Take me there",
+  "tutorialShowMeAgain": "Show me again",
+  "tutorialContinue": "Continue",
+  "tutorialMarkDone": "Mark as done",
+  "tutorialTurnOff": "Turn off",
+  "tutorialTurnOn": "Turn on",
+  "tutorialRedo": "Redo"
 } as const;
 
 export type SdkMessageKey = keyof typeof sdkEnglishMessages;

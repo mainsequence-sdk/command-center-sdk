@@ -35,6 +35,10 @@ for that capability. Missing/unknown capabilities retain the frozen legacy paylo
 malformed declarations are rejected. The normalized new-client context still
 defaults to English when an old host omits locale. See SDK ADR 019.
 
+SDK 0.5.22 adds `command-center.tutorial_progress@v1` and `command-center.tutorial_step_action@v1`:
+the progress an application's own backend returns for its guided tutorials and the action on one
+step it receives. Runtime parsers also refuse a step key listed twice for one scope.
+
 SDK 0.5.21 adds optional `retryAfterMs` to the iframe v1 `fastapi-credential-error` payload.
 It is a non-negative safe integer and is allowed for `runtime_starting` only. Hosts send it
 when the child advertises `fastapi-credential-retry-after-v1` in `ready.payload.capabilities`.

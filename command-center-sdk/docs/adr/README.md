@@ -28,6 +28,7 @@ owning application repositories; backend implementation decisions are out of sco
 - [SDK ADR 016: A Side-by-Side Transfer List for Choosing Many Items](./adr-sdk-016-transfer-list.md) — Accepted
 - [SDK ADR 017: One Machine Session for Local Development](./adr-sdk-017-machine-session-for-local-development.md) — Accepted
 - [SDK ADR 019: Locale Transport and Localization of SDK Controls](./adr-sdk-019-locale-transport-and-control-localization.md) — Accepted
+- [SDK ADR 020: Guided Tutorials Run Inside Each Application](./adr-sdk-020-guided-tutorials.md) — Accepted
 
 ## Rules
 
