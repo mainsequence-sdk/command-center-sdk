@@ -172,9 +172,12 @@ GET {rpc_url}/api/chat
 Authorization: Bearer {runtime token}
 ```
 
-Any answer other than `502`, `503` or `504` means the Agent serves. No answer means it is still
+Any answer other than `502`, `503` or `504` means the Agent serves. Otherwise it may still be
 starting: the decision becomes `waking`, the composer stays locked, and the engine asks again until
-the Agent answers. That first request is also what starts an idle Agent. A newly selected session
+the Agent answers. When five minutes of checks get no answer at all (a network failure, a timeout,
+or an origin the Agent does not admit, which a page cannot tell apart), the decision becomes
+`unavailable` with the notice code `agent_runtime_client_unreachable`: the notice says this browser
+cannot reach the Agent and offers "Check again", and the checks go on every ten seconds. That first request is also what starts an idle Agent. A newly selected session
 stays `checking` (locked, no notice) until the first confirmation returns; if that request fails,
 the notice says the chat is still checking and names the Agent.
 

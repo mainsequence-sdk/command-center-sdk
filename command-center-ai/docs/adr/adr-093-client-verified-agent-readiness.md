@@ -4,6 +4,8 @@
 - Date: 2026-09-17
 - Amended: 2026-09-18: an old decision is confirmed again when the chat comes into view, and a
   held message stays held through a second "starting" answer
+- Amended: 2026-12-23: checks without any answer for the whole allowance read as "cannot reach",
+  not as a start (section 8)
 - Related:
   - [ADR 060: Main Sequence AI Session-Backed Chat Request Contract](./adr-060-session-backed-chat-request-contract.md)
   - [ADR 087: Queued Chat Messages While the Agent Works](./adr-087-queued-chat-messages-while-the-agent-works.md)
@@ -72,6 +74,22 @@ before it treats a `ready` decision as ready.
    one send costs at most one extra short request. While waking, the first check gives up after
    three seconds so the surface can say "starting" quickly; later checks wait up to twenty
    seconds, so they return the moment the Agent is up.
+8. **No answer is not a start.** A failed or timed-out request does not say why: an Agent that is
+   starting, a network failure, and an origin the Agent does not admit look the same to a page. A
+   `502`, `503` or `504` does say something: the browser reached a gateway and the Agent is not up.
+   The client keeps the two apart.
+   - Until the wake deadline both are `waking`. The notice says the Agent has not answered yet and
+     may still be starting; it never says that the Agent was idle, which the client cannot know.
+   - When every check of the last five minutes went without any answer, the decision becomes
+     `unavailable` with code `agent_runtime_client_unreachable`, a notice that says this browser
+     cannot reach the Agent and what to check, "Check again" at once, and a ten-second retry
+     delay. The composer stays locked, the checks go on, and one answer restores `ready`.
+   - A `502`, `503` or `504` starts that count again, so a slow start stays `waking` with "taking
+     longer than expected".
+   - A gap of five minutes or more between two checks (the chat closed, the tab hidden) starts a
+     new allowance, because the Agent may have gone idle meanwhile.
+   - A message held since before the deadline ends as "was not sent", in the words of the latest
+     decision. Recovery never sends it.
 
 `runtime_interaction` from the platform stays authoritative in every other respect: a blocked or
 transient platform decision is never upgraded by the client, only a `ready` can be downgraded.
@@ -82,8 +100,8 @@ transient platform decision is never upgraded by the client, only a `ready` can 
   transport error for a cold start.
 - Opening a session on an idle Agent starts it. This matches the behaviour before the platform's
   wake reporting was removed.
-- The client cannot know why an Agent does not start; past the deadline it can only say so and
-  offer a re-check. Phases, failure categories and support references come when the platform
+- The client cannot know why an Agent does not start or cannot be reached; past the deadline it
+  can only say which of the two it sees and offer a re-check. Phases, failure categories and support references come when the platform
   reports them.
 - When the platform reports `waking` itself, this verification only confirms it. It can then be
   reduced to the send-time check or removed; that is a follow-up decision, not part of this one.

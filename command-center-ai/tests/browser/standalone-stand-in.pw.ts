@@ -128,6 +128,72 @@ test("polls through pending runtime evidence and sends the held message once", a
   expect(pageErrors).toEqual([]);
 });
 
+test("says an Agent it cannot reach is unreachable, then recovers without sending by itself", async ({ page }, testInfo) => {
+  const pageErrors = collectPageErrors(page);
+  await page.clock.install();
+  const composer = await connect(page);
+  const scenario = await page.evaluateHandle(() => {
+    const standIn = (window as Window & { chatStandIn: StandIn }).chatStandIn;
+    const fetch = window.fetch.bind(window);
+    const state = { blocked: true, failedChecks: 0 };
+    // What a page sees when the network or CORS stops its request to the Agent.
+    window.fetch = async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+      const method = input instanceof Request ? input.method : (init?.method ?? "GET");
+      if (state.blocked && method === "GET" && url.pathname.endsWith("/api/chat")) {
+        state.failedChecks += 1;
+        throw new TypeError("Failed to fetch");
+      }
+      return fetch(input, init);
+    };
+    return {
+      restore: () => { state.blocked = false; },
+      snapshot: () => ({
+        failedChecks: state.failedChecks,
+        sends: standIn.findRequests("POST", "/api/chat").length,
+      }),
+    };
+  });
+
+  // The last successful check is trusted for fifteen seconds; the send then meets the failure.
+  await page.clock.runFor(20_000);
+  await composer.fill(message);
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText(/has not answered yet and may still be starting/).first()).toBeVisible();
+  await expect(page.getByText(/was idle/)).toHaveCount(0);
+
+  // Step through the allowance so every check of the poller gets to run and fail.
+  const unreachable = page.getByText(/^Cannot reach /).first();
+  for (let elapsed = 0; elapsed < 420_000 && !(await unreachable.isVisible()); elapsed += 5_000) {
+    await page.clock.runFor(5_000);
+  }
+  await expect(unreachable).toBeVisible();
+  await expect(page.getByText(/may still be starting/)).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("unreachable.png") });
+
+  // The held message gives up as not sent; nothing reached the Agent.
+  await page.clock.runFor(40_000);
+  await expect(page.getByText(/Your message was not sent/).first()).toBeVisible();
+  const checkAgain = page.getByRole("button", { name: "Check again" });
+  const before = await scenario.evaluate((state) => state.snapshot());
+  expect(before.sends).toBe(0);
+  await checkAgain.click();
+  await expect
+    .poll(async () => (await scenario.evaluate((state) => state.snapshot())).failedChecks)
+    .toBeGreaterThan(before.failedChecks);
+  await expect(unreachable).toBeVisible();
+
+  await scenario.evaluate((state) => state.restore());
+  await checkAgain.click();
+  await expect(unreachable).toHaveCount(0);
+  await expect(page.locator("textarea").first()).toBeEnabled();
+  await page.clock.runFor(30_000);
+  // Recovery opens the composer; only the person sends the message again.
+  expect((await scenario.evaluate((state) => state.snapshot())).sends).toBe(0);
+  // assistant-ui rethrows the failed send it already shows in the thread; nothing else fails.
+  expect(pageErrors).toEqual([expect.stringContaining("Your message was not sent")]);
+});
+
 test("opens the model provider settings and returns to the chat", async ({ page }) => {
   const pageErrors = collectPageErrors(page);
   const composer = await connect(page);

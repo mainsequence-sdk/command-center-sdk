@@ -353,7 +353,8 @@ export async function requestThroughRuntimeWake<T>({
       });
       if (!settled?.canSubmit) {
         throw createRuntimeRequestNotSentError(
-          settled?.notice ?? error.runtimeInteraction.notice,
+          // Past the deadline nothing settled; what the poller saw last is what is true now.
+          settled?.notice ?? readInteraction()?.notice ?? error.runtimeInteraction.notice,
         );
       }
     }

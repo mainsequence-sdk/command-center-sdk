@@ -8,7 +8,11 @@ vi.mock("./agent-session-runtime-access.js", () => ({
   fetchAgentSessionRuntimeAccess: mocks.fetchAgentSessionRuntimeAccess,
 }));
 
-import { resetAgentRuntimeServingState } from "./agent-runtime-serving.js";
+import {
+  AGENT_RUNTIME_CLIENT_UNREACHABLE_CODE,
+  AGENT_RUNTIME_WAKE_DEADLINE_MS,
+  resetAgentRuntimeServingState,
+} from "./agent-runtime-serving.js";
 import {
   clearMainSequenceAiResolvedRuntimeAccess,
   fetchMainSequenceAiAssistantResponse,
@@ -228,6 +232,62 @@ describe("assistant endpoint resolver", () => {
       "GET",
       "POST",
     ]);
+  });
+
+  it("says the Agent cannot be reached once checks stay unanswered, and recovers with one send", async () => {
+    mocks.fetchAgentSessionRuntimeAccess.mockImplementation(async () => readyRuntimeAccess());
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    vi.stubGlobal("fetch", fetchMock);
+    const nowSpy = vi.spyOn(Date, "now");
+    const access = {
+      connection,
+      agentName: "Research Planner",
+      token: "session-token",
+      sessionId: "session-uid-91",
+    };
+    const send = () =>
+      fetchMainSequenceAiAssistantResponse({
+        connection,
+        agentName: "Research Planner",
+        currentSessionId: "session-uid-91",
+        method: "POST",
+        organizationEnvironmentUid,
+        requestPath: "/api/chat",
+        sessionToken: "session-token",
+      });
+    const sends = () =>
+      fetchMock.mock.calls.filter(([, init]) => (init as RequestInit).method === "POST").length;
+
+    try {
+      let clock = Date.parse("2026-12-23T10:00:00Z");
+      nowSpy.mockImplementation(() => clock);
+      const first = await fetchVerifiedAgentSessionRuntimeAccess(access);
+      expect(first.runtimeInteraction.state).toBe("waking");
+      clock += AGENT_RUNTIME_WAKE_DEADLINE_MS - 1_000;
+      const beforeDeadline = await fetchVerifiedAgentSessionRuntimeAccess(access);
+      expect(beforeDeadline.runtimeInteraction.state).toBe("waking");
+
+      clock += 1_000;
+      const unreachable = await fetchVerifiedAgentSessionRuntimeAccess(access);
+      expect(unreachable.isReady).toBe(false);
+      expect(unreachable.runtimeInteraction).toMatchObject({
+        state: "unavailable",
+        canSubmit: false,
+        notice: { code: AGENT_RUNTIME_CLIENT_UNREACHABLE_CODE },
+      });
+      expect(JSON.stringify(unreachable.runtimeInteraction)).not.toContain("runtime-token");
+
+      await expect(send()).rejects.toBeInstanceOf(RuntimeInteractionBlockedError);
+      expect(sends()).toBe(0);
+
+      fetchMock.mockImplementation(async () => new Response(null, { status: 200 }));
+      const recovered = await fetchVerifiedAgentSessionRuntimeAccess(access);
+      expect(recovered.runtimeInteraction).toMatchObject({ state: "ready", canSubmit: true });
+      await send();
+      expect(sends()).toBe(1);
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 
   it("never upgrades or re-checks a decision the platform already blocks", async () => {

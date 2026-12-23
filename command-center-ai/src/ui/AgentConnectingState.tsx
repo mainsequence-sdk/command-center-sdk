@@ -85,11 +85,14 @@ export interface AgentRuntimeStatus {
   detail: string | null;
   elapsedSeconds: number | null;
   overdue: boolean;
+  /** This browser gets no answer from the Agent; nothing says that it is starting. */
+  unreachable?: boolean;
   onCheckAgain?: () => void;
 }
 
 export const AGENT_RUNTIME_EXPECTATION = "Usually one to three minutes.";
 export const AGENT_RUNTIME_OVERDUE_MESSAGE = "This is taking longer than expected.";
+export const AGENT_RUNTIME_UNREACHABLE_MESSAGE = "No answer so far. Still trying.";
 
 export function formatElapsedSeconds(seconds: number) {
   const whole = Math.max(0, Math.floor(seconds));
@@ -112,9 +115,15 @@ export function AgentRuntimeStatusLines({ status }: { status: AgentRuntimeStatus
         {status.elapsedSeconds !== null ? (
           <span data-runtime-elapsed>{formatElapsedSeconds(status.elapsedSeconds)}</span>
         ) : null}
-        <span>{status.overdue ? AGENT_RUNTIME_OVERDUE_MESSAGE : AGENT_RUNTIME_EXPECTATION}</span>
+        <span>
+          {status.unreachable
+            ? AGENT_RUNTIME_UNREACHABLE_MESSAGE
+            : status.overdue
+              ? AGENT_RUNTIME_OVERDUE_MESSAGE
+              : AGENT_RUNTIME_EXPECTATION}
+        </span>
       </div>
-      {status.overdue && status.onCheckAgain ? (
+      {(status.overdue || status.unreachable) && status.onCheckAgain ? (
         <Button
           type="button"
           size="small"
@@ -187,7 +196,9 @@ export function AgentConnectingState({
                       : "ms-chat-connecting__label"
                   }
                 >
-                  {step.label}
+                  {step.key === "runtime" && runtimeStatus?.unreachable
+                    ? `Cannot reach ${resolvedAgentName}`
+                    : step.label}
                 </div>
                 {state === "active" && step.key === "runtime" && runtimeStatus ? (
                   <AgentRuntimeStatusLines status={runtimeStatus} />

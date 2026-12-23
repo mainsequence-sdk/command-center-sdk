@@ -5,10 +5,16 @@ import type { AgentRuntimeInteraction, AgentRuntimePresence } from "./runtime-in
 // Command Center confirms that the Agent answers before it treats "ready" as ready.
 
 export const AGENT_RUNTIME_CLIENT_WAKING_CODE = "agent_runtime_client_waking";
-/** How long a wake may run before the surface says it is taking longer than expected. */
+export const AGENT_RUNTIME_CLIENT_UNREACHABLE_CODE = "agent_runtime_client_unreachable";
+/**
+ * How long a wake may run before the surface says it is taking longer than expected, and how
+ * long checks may go without any answer before the chat stops calling that a start.
+ */
 export const AGENT_RUNTIME_WAKE_DEADLINE_MS = 5 * 60_000;
 /** Pause between two verifications while the Agent is starting. */
 export const AGENT_RUNTIME_WAKING_RETRY_MS = 3_000;
+/** Pause between two verifications once the Agent counts as unreachable. */
+export const AGENT_RUNTIME_UNREACHABLE_RETRY_MS = 10_000;
 /** A successful verification is trusted this long, so one send costs at most one check. */
 export const AGENT_RUNTIME_SERVING_MEMO_MS = 15_000;
 /** The first check gives up quickly so the surface can say "starting" at once. */
@@ -20,17 +26,28 @@ export const AGENT_RUNTIME_WAKING_CHECK_TIMEOUT_MS = 20_000;
 const NOT_SERVING_STATUSES = new Set([502, 503, 504]);
 
 const servingVerifiedAtByUrl = new Map<string, number>();
-const wakeStartedAtByUrl = new Map<string, number>();
+
+interface AgentRuntimeWakeRecord {
+  startedAt: number;
+  lastFailedAt: number;
+  /** First check of the current run of checks that got no answer at all; null after a gateway answer. */
+  unansweredSince: number | null;
+}
+
+const wakeByUrl = new Map<string, AgentRuntimeWakeRecord>();
 
 function createAbortError() {
   return new DOMException("The readiness check was aborted.", "AbortError");
 }
 
 /**
- * One request to the Agent's information route. Resolves true when the Agent answered, false
- * when nothing did (network failure, timeout, or a 502, 503 or 504 for an Agent that is not up).
- * Rejects only when the caller aborted.
+ * What one check learned. `starting`: a gateway answered 502, 503 or 504 for an Agent that is
+ * not up. `no-answer`: the request failed or timed out, and the browser does not say why: an
+ * Agent that is still starting, a network failure and a refused origin all look the same.
  */
+export type AgentRuntimeProbeResult = "serving" | "starting" | "no-answer";
+
+/** One request to the Agent's information route. Rejects only when the caller aborted. */
 export async function probeAgentRuntimeServing({
   connection,
   fetchImpl = fetch,
@@ -45,7 +62,7 @@ export async function probeAgentRuntimeServing({
   timeoutMs: number;
   token: string;
   url: string;
-}): Promise<boolean> {
+}): Promise<AgentRuntimeProbeResult> {
   if (signal?.aborted) {
     throw createAbortError();
   }
@@ -66,12 +83,12 @@ export async function probeAgentRuntimeServing({
       },
       signal: controller.signal,
     });
-    return !NOT_SERVING_STATUSES.has(response.status);
+    return NOT_SERVING_STATUSES.has(response.status) ? "starting" : "serving";
   } catch {
     if (signal?.aborted) {
       throw createAbortError();
     }
-    return false;
+    return "no-answer";
   } finally {
     clearTimeout(timeout);
     signal?.removeEventListener("abort", onCallerAbort);
@@ -82,6 +99,11 @@ export interface AgentRuntimeServingVerdict {
   serving: boolean;
   /** When this client first saw the Agent not answering; null while it serves. */
   wakeStartedAt: number | null;
+  /**
+   * When the current run of checks without any answer began, once it has outlasted the
+   * allowance for a start; null before that, and while a gateway answers for the Agent.
+   */
+  unreachableSince: number | null;
 }
 
 export async function verifyAgentRuntimeServing({
@@ -101,32 +123,45 @@ export async function verifyAgentRuntimeServing({
 }): Promise<AgentRuntimeServingVerdict> {
   const verifiedAt = servingVerifiedAtByUrl.get(url);
   if (verifiedAt !== undefined && now() - verifiedAt < AGENT_RUNTIME_SERVING_MEMO_MS) {
-    return { serving: true, wakeStartedAt: null };
+    return { serving: true, wakeStartedAt: null, unreachableSince: null };
   }
 
-  const waking = wakeStartedAtByUrl.has(url);
-  const serving = await probeAgentRuntimeServing({
+  const result = await probeAgentRuntimeServing({
     connection,
     fetchImpl,
     signal,
-    timeoutMs: waking
+    timeoutMs: wakeByUrl.has(url)
       ? AGENT_RUNTIME_WAKING_CHECK_TIMEOUT_MS
       : AGENT_RUNTIME_FIRST_CHECK_TIMEOUT_MS,
     token,
     url,
   });
 
-  if (serving) {
+  if (result === "serving") {
     servingVerifiedAtByUrl.set(url, now());
-    wakeStartedAtByUrl.delete(url);
-    return { serving: true, wakeStartedAt: null };
+    wakeByUrl.delete(url);
+    return { serving: true, wakeStartedAt: null, unreachableSince: null };
   }
 
   servingVerifiedAtByUrl.delete(url);
-  if (!wakeStartedAtByUrl.has(url)) {
-    wakeStartedAtByUrl.set(url, now());
-  }
-  return { serving: false, wakeStartedAt: wakeStartedAtByUrl.get(url) ?? now() };
+  const failedAt = now();
+  const previous = wakeByUrl.get(url);
+  // Nobody asked for a while (the chat was closed, the tab hidden), so the Agent may have gone
+  // idle again: it gets the whole allowance for a start, not what was left of the old one.
+  const current =
+    previous && failedAt - previous.lastFailedAt < AGENT_RUNTIME_WAKE_DEADLINE_MS ? previous : null;
+  const unansweredSince = result === "no-answer" ? (current?.unansweredSince ?? failedAt) : null;
+  const startedAt = current?.startedAt ?? failedAt;
+  wakeByUrl.set(url, { startedAt, lastFailedAt: failedAt, unansweredSince });
+
+  return {
+    serving: false,
+    wakeStartedAt: startedAt,
+    unreachableSince:
+      unansweredSince !== null && failedAt - unansweredSince >= AGENT_RUNTIME_WAKE_DEADLINE_MS
+        ? unansweredSince
+        : null,
+  };
 }
 
 /** A request to the Agent failed at the network level: stop trusting the last verification. */
@@ -140,7 +175,7 @@ export function forgetAgentRuntimeServing(url?: string | null) {
 
 export function resetAgentRuntimeServingState() {
   servingVerifiedAtByUrl.clear();
-  wakeStartedAtByUrl.clear();
+  wakeByUrl.clear();
 }
 
 function resolveAgentDisplayName(agentName: string | null | undefined) {
@@ -158,7 +193,8 @@ export function buildClientWakingRuntimeState({
   wakeStartedAt: number;
 }): { runtimeInteraction: AgentRuntimeInteraction; runtimePresence: AgentRuntimePresence } {
   const name = resolveAgentDisplayName(agentName);
-  const message = `${name} was idle and is starting now. You can write as soon as it is ready.`;
+  // The client does not know whether the Agent was idle, only that it does not answer yet.
+  const message = `${name} has not answered yet and may still be starting. You can write as soon as it is ready.`;
 
   return {
     runtimeInteraction: {
@@ -187,6 +223,63 @@ export function buildClientWakingRuntimeState({
       },
     },
   };
+}
+
+/**
+ * The decision once checks have gone without any answer for the whole allowance. It blocks like
+ * `waking` and keeps its retry delay, so the chat recovers by itself when the Agent answers, but
+ * it no longer claims a start: the Agent may be running and only this browser cannot reach it.
+ */
+export function buildClientUnreachableRuntimeState({
+  agentName,
+  now = Date.now(),
+  unreachableSince,
+}: {
+  agentName?: string | null;
+  now?: number;
+  unreachableSince: number;
+}): { runtimeInteraction: AgentRuntimeInteraction; runtimePresence: AgentRuntimePresence } {
+  const name = resolveAgentDisplayName(agentName);
+  const nameInSentence = agentName?.trim() || "the agent";
+  const message =
+    `${name} may be running, but this browser gets no answer from it. ` +
+    "Check your network, VPN and browser extensions, then check again. If it continues, ask your " +
+    `administrator whether this site is allowed to connect to ${nameInSentence}.`;
+
+  return {
+    runtimeInteraction: {
+      state: "unavailable",
+      canSubmit: false,
+      notice: {
+        code: AGENT_RUNTIME_CLIENT_UNREACHABLE_CODE,
+        severity: "warning",
+        title: `Cannot reach ${nameInSentence}`,
+        message,
+      },
+      operation: null,
+      retryAfterMs: AGENT_RUNTIME_UNREACHABLE_RETRY_MS,
+    },
+    runtimePresence: {
+      phase: "observing",
+      replicas: { desired: null, actual: null },
+      detail: message,
+      observedAt: new Date(now).toISOString(),
+      // The clock of the wait. Its deadline also bounds a message held since before it passed.
+      wake: {
+        operationUid: `client-wake-${unreachableSince}`,
+        state: "expired",
+        requestedAt: new Date(unreachableSince).toISOString(),
+        deadlineAt: new Date(unreachableSince + AGENT_RUNTIME_WAKE_DEADLINE_MS).toISOString(),
+      },
+    },
+  };
+}
+
+/** Whether a decision is the client's own "this browser gets no answer from the Agent". */
+export function isClientUnreachableRuntimeInteraction(
+  interaction: AgentRuntimeInteraction | null | undefined,
+) {
+  return interaction?.notice?.code === AGENT_RUNTIME_CLIENT_UNREACHABLE_CODE;
 }
 
 export const AGENT_RUNTIME_CLIENT_CHECK_RETRYING_CODE = "agent_runtime_client_check_retrying";

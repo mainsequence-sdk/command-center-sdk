@@ -1,4 +1,5 @@
 import {
+  buildClientUnreachableRuntimeState,
   buildClientWakingRuntimeState,
   forgetAgentRuntimeServing,
   verifyAgentRuntimeServing,
@@ -284,7 +285,8 @@ function normalizeRuntimeSessionId(value: string | number | null | undefined) {
 /**
  * ADR 093: the platform's "ready" only says the Agent is deployed. Before Command Center treats
  * it as ready, the Agent has to answer on the address the message will use; until it does, the
- * result carries a client-built `waking` decision and every consumer waits as for any wake.
+ * result carries a client-built `waking` decision and every consumer waits as for any wake. When
+ * no check gets any answer for the whole allowance, the decision becomes "cannot reach" instead.
  */
 export async function fetchVerifiedAgentSessionRuntimeAccess({
   agentName,
@@ -334,7 +336,12 @@ export async function fetchVerifiedAgentSessionRuntimeAccess({
   return {
     ...runtimeAccess,
     isReady: false,
-    ...buildClientWakingRuntimeState({ agentName, wakeStartedAt: verdict.wakeStartedAt }),
+    ...(verdict.unreachableSince === null
+      ? buildClientWakingRuntimeState({ agentName, wakeStartedAt: verdict.wakeStartedAt })
+      : buildClientUnreachableRuntimeState({
+          agentName,
+          unreachableSince: verdict.unreachableSince,
+        })),
   };
 }
 

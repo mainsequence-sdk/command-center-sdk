@@ -207,6 +207,7 @@ the steps.
 | A network error on every platform request | The platform is unreachable, or the browser refused the request | Check the network panel. A CORS rejection looks exactly like an unreachable host to the page. |
 | Requests to the platform's own origin from another origin | The rewrite or the forwarder is missing | Add the rewrite and the forwarder, or ask for the origin on the platform's allow-list. |
 | The composer stays locked with a starting or waking notice | The Agent does not answer its check yet | Wait: the chat sends nothing on the person's behalf, keeps the draft, and unlocks when the Agent answers. |
+| The composer stays locked with "Cannot reach \<Agent>" | Five minutes of checks from this browser got no answer. The Agent may be running: a network failure and an origin its address does not admit look the same to a page | Check the network panel for the `GET` to the Agent's `/api/chat`. On a CORS rejection, ask for the application's origin on the Agent's allow-list or forward the call through the rewrite. The chat keeps checking and unlocks on the first answer. |
 | A notice that the session cannot take messages | The platform's runtime decision | Nothing in the application; the notice is the platform's. |
 
 The readiness rules are [ADR 093](./adr/adr-093-client-verified-agent-readiness.md), and the whole

@@ -156,6 +156,40 @@ describe("holding a message while the Agent starts", () => {
     await assertion;
   });
 
+  it("fails in the words of the last decision, not of the one that first held the message", async () => {
+    let decision: AgentRuntimeInteraction | null = null;
+    const request = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValue(
+        new RuntimeInteractionBlockedError(
+          interaction("waking", "Research Planner has not answered yet."),
+          presence(60_000),
+        ),
+      );
+
+    const result = requestThroughRuntimeWake({
+      onBlocked: (error) => {
+        decision = error.runtimeInteraction;
+      },
+      readInteraction: () => decision,
+      request,
+    });
+    const assertion = expect(result).rejects.toMatchObject({
+      code: "runtime_request_not_sent",
+      rawMessage: expect.stringContaining("Research Planner cannot be reached."),
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    // Still polled, so still transient: the hold ends at its deadline.
+    decision = {
+      ...interaction("unavailable", "Research Planner cannot be reached."),
+      retryAfterMs: 10_000,
+    };
+    await vi.advanceTimersByTimeAsync(31_000);
+
+    await assertion;
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it("surfaces a terminal first answer as it is and never holds for it", async () => {
     const terminal = new RuntimeInteractionBlockedError(
       interaction("unavailable", "Research Planner is not available."),

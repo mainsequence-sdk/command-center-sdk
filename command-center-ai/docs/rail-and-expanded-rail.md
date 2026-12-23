@@ -123,7 +123,7 @@ disabled action elsewhere on the page, or a test:
 | `ready` | `canSend`: Enter sends. |
 | `working` | The Agent is working; `queues`: Enter adds the draft to the queue. |
 | `waking`, `loading`, `loading-models` | Not yet; a draft already written is kept. |
-| `unavailable`, `models-unavailable` | The session, its Agent, or the models cannot take a message. |
+| `unavailable`, `models-unavailable` | The session, its Agent (also one this browser cannot reach), or the models cannot take a message. |
 | `no-session`, `choosing-model`, `stopping`, `busy` | No session is selected, a model must be chosen, a stop is confirming, or a session is being created. |
 
 `reason` carries the words the composer shows for every status but `ready`, and `canWrite` says

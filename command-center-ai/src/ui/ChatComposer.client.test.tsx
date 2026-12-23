@@ -11,6 +11,7 @@ import {
 } from "@assistant-ui/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { buildClientUnreachableRuntimeState } from "../backend/agent-runtime-serving.js";
 import type { AgentRuntimeInteraction } from "../backend/runtime-interaction.js";
 
 const readyReadiness = {
@@ -209,6 +210,23 @@ describe("the composer on its own", () => {
         engine.isAssistantRuntimeStarting = true;
       },
       { status: "waking", canSend: false, queues: false, canWrite: false, reason: "Analyst is waking up" },
+    ],
+    [
+      "unreachable",
+      () => {
+        engine.isAssistantRuntimeStarting = true;
+        engine.activeRuntimeInteraction = buildClientUnreachableRuntimeState({
+          agentName: "Analyst",
+          unreachableSince: Date.now() - 360_000,
+        }).runtimeInteraction;
+      },
+      {
+        status: "unavailable",
+        canSend: false,
+        queues: false,
+        canWrite: false,
+        reason: "Analyst cannot be reached",
+      },
     ],
     [
       "no session",

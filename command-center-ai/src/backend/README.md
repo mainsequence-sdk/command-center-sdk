@@ -62,7 +62,8 @@ proxy.
   plus the check that the Agent answers (ADR 093).
 - `agent-runtime-serving.ts` is that check: one `GET {rpc_url}/api/chat` with the runtime token,
   the fifteen-second memo of an Agent that answered, the wake clock of one that does not, and the
-  client-built `waking` and `checking` decisions.
+  client-built `waking`, `checking`, and unreachable decisions. A `502`, `503` or `504` is a start;
+  a failed or timed-out request is no answer, and five minutes of only those is "cannot reach".
 - `runtime-interaction.ts` normalizes the backend admission decision and identifies transient
   states without deriving policy from diagnostics. `requestThroughRuntimeWake` holds a request
   that met a transient decision until the shared poller reports the Agent ready, then sends it.
@@ -112,7 +113,8 @@ and retry timing are backend-owned. `runtime_presence` is diagnostic only.
 One exception, ADR 093: the platform answers `ready` for every deployed Agent, idle or not, so a
 `ready` is confirmed by asking the Agent itself. Until it answers, the access result carries a
 client-built `waking` decision (`can_submit: false`) and every consumer waits as for a
-platform-reported wake. Only a `ready` can be downgraded; a blocked or transient platform decision
+platform-reported wake. After five minutes without any answer it carries `unavailable` with a retry
+delay instead, which blocks and keeps polling like any other transient decision. Only a `ready` can be downgraded; a blocked or transient platform decision
 is never upgraded or re-checked. A message request is sent only after a check succeeded and is
 never re-sent after a network failure.
 

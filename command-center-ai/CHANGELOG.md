@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.0.19
+
+Compatibility axes: the client-built runtime decision of `fetchVerifiedAgentSessionRuntimeAccess`
+and the engine, and the `useChatComposerState()` status that follows from it. An Agent that this
+browser cannot reach now moves from `waking` to `unavailable` (notice code
+`agent_runtime_client_unreachable`, with a retry delay) after five minutes. Export signatures,
+stylesheet classes, storage keys and values, skills, installer behavior, SDK peer range, and
+platform routes and payloads are unchanged. Only a client upgrade is needed.
+
+- **An Agent this browser cannot reach is no longer described as idle** (#35). The chat tells a
+  request that got no answer from a gateway's `502`, `503` or `504`. A start keeps its five-minute
+  allowance; after five minutes with no answer at all the notice says the browser cannot reach the
+  Agent and what to check, and offers "Check again". The composer stays locked, checks go on every
+  ten seconds, and the first answer unlocks it. A held message ends as "was not sent" and is never
+  sent by the recovery.
+- The starting notice no longer claims that the Agent was idle, which the chat cannot know.
+
 ## 0.0.18
 
 Compatibility axes: runtime admission behavior in `isTransientRuntimeInteraction` and the

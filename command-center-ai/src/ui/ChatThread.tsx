@@ -44,6 +44,7 @@ import {
 
 import { Badge, Button } from "@dev-mainsequence/command-center-sdk/controls";
 
+import { isClientUnreachableRuntimeInteraction } from "../backend/agent-runtime-serving.js";
 import {
   isRuntimeInteractionOverdue,
   isTransientRuntimeInteraction,
@@ -1160,7 +1161,9 @@ function useRuntimeStatus(): AgentRuntimeStatus | null {
     state === "waking" && wake && (wake.state === "requested" || wake.state === "in_progress")
       ? wake
       : null;
-  const requestedAt = activeWake ? Date.parse(activeWake.requestedAt) : NaN;
+  const unreachable = isClientUnreachableRuntimeInteraction(activeRuntimeInteraction);
+  const clock = unreachable ? wake : activeWake;
+  const requestedAt = clock ? Date.parse(clock.requestedAt) : NaN;
   const message = activeRuntimeInteraction?.notice?.message ?? null;
   const detail = activeWake ? (activeRuntimePresence?.detail ?? null) : null;
   const elapsedMs = Number.isFinite(requestedAt)
@@ -1174,6 +1177,7 @@ function useRuntimeStatus(): AgentRuntimeStatus | null {
     detail: detail && detail !== message ? detail : null,
     elapsedSeconds: Math.max(0, elapsedMs / 1000),
     overdue,
+    unreachable,
     onCheckAgain: () => {
       void refreshActiveSessionRuntimeAccess();
     },
@@ -1284,7 +1288,7 @@ function RuntimeInteractionNotice({
           <div
             className={cx("ms-chat-notice__icon", `ms-chat-notice__icon--${tone}`)}
           >
-            {transient ? (
+            {transient && !runtimeStatus?.unreachable ? (
               <Loader2 className="ms-chat-icon-md ms-chat-spin" />
             ) : notice.severity === "success" ? (
               <Sparkles className="ms-chat-icon-md" />
@@ -1495,10 +1499,13 @@ function resolveComposerGate({
   });
   const agentDisplayName = activeAgentName?.trim() || "The agent";
   // Every session is checked once when it opens; only an agent that does not answer is waking.
+  const agentUnreachable = isClientUnreachableRuntimeInteraction(activeRuntimeInteraction);
   const agentWaitingCopy =
     activeRuntimeInteraction?.state === "checking"
       ? `Checking that ${activeAgentName?.trim() || "the agent"} is ready...`
-      : `${agentDisplayName} is waking up`;
+      : agentUnreachable
+        ? `${agentDisplayName} cannot be reached`
+        : `${agentDisplayName} is waking up`;
   const canShowStopControl = Boolean(isSessionBusy && showStopControl);
   const modelsUnavailableMessage = modelCatalogError
     ? formatModelsUnavailableMessage(availableModelsError)
@@ -1524,7 +1531,9 @@ function resolveComposerGate({
       : sessionLoading
         ? "loading"
         : runtimeStartingOrWaking
-          ? "waking"
+          ? agentUnreachable
+            ? "unavailable"
+            : "waking"
           : modelsResolving || modelsAwaitingInteraction
             ? "loading-models"
             : modelsUnavailable
@@ -1542,7 +1551,7 @@ function resolveComposerGate({
     status === "no-session"
       ? "Select or start a session to continue."
       : status === "unavailable"
-        ? formattedSessionUnavailableMessage
+        ? (formattedSessionUnavailableMessage ?? agentWaitingCopy)
         : status === "loading"
           ? "Loading session..."
           : status === "waking"
