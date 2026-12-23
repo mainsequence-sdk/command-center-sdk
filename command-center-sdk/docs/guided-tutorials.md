@@ -138,7 +138,7 @@ const progress = createTutorialProgressClient({
 });
 ```
 
-On a local Vite page, pass `(path, init) => fetch(`/api${path}`, init)` instead.
+On a local Vite page, pass ``(path, init) => fetch(`/api${path}`, init)`` instead.
 
 ## 5. Show the steps
 
