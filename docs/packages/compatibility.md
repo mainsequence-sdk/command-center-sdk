@@ -4,7 +4,7 @@
 
 | Surface | Baseline | Rule |
 | --- | --- | --- |
-| SDK | `0.5.22` | Public entrypoints follow semantic versioning. |
+| SDK | `0.5.23` | Public entrypoints follow semantic versioning. |
 | Contract manifest | `command-center-contract-manifest@v1` | Breaking wire changes require a new contract ID and schema. |
 | Static-site iframe | `mainsequence.*`, version `1` | Hosts and children reject malformed or unsupported messages. |
 | Themes | SDK semantic version | Published theme IDs and token names are compatibility-sensitive. |

@@ -160,7 +160,9 @@ import {
 
 const client = createStaticSiteIframeClient({
   channel: "mainsequence.reports",
-  // The platform sets this in every Vite build to the Command Center origin that embeds the site.
+  // The platform sets both in every Vite build: every Command Center origin that may embed the
+  // site, comma-separated, and the main one alone. The second is read on an earlier platform.
+  hostOrigins: import.meta.env.VITE_COMMAND_CENTER_ORIGINS,
   hostOrigin: import.meta.env.VITE_COMMAND_CENTER_ORIGIN,
   parentWindow: window.parent,
   onContext(context: StaticSiteIframeContext) {

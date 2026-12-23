@@ -32,6 +32,20 @@ const client = createStaticSiteIframeClient({
   parentWindow: window.parent,
   onContext() {},
 });
+// Several Command Center origins: an array, or the platform's comma-separated build value.
+createStaticSiteIframeClient({
+  channel: "mainsequence.type-consumer",
+  hostOrigins: ["https://command-center.example.com", "http://localhost:5173"],
+  parentWindow: window.parent,
+  onContext() {},
+});
+createStaticSiteIframeClient({
+  channel: "mainsequence.type-consumer",
+  hostOrigins: "https://command-center.example.com,http://localhost:5173",
+  hostOrigin: "https://command-center.example.com",
+  parentWindow: window.parent,
+  onContext() {},
+});
 const socket = await client.createFastApiWebSocket({
   resourceReleaseUid: "11111111-1111-4111-8111-111111111111",
   path: "/ws/orders",

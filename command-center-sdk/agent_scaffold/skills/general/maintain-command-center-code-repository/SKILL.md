@@ -300,9 +300,10 @@ Keep to these rules:
 - Write only public routing values: release UIDs, API names, public URLs. Vite writes every
   `VITE_*` value into the bundle, and the file is in Git; never put a credential, token, or secret
   there.
-- Keys starting with `MAINSEQUENCE_`, and `VITE_COMMAND_CENTER_ORIGIN`, are reserved and refused.
-  The platform sets `VITE_COMMAND_CENTER_ORIGIN` itself in every Vite build, to the Command Center
-  origin that embeds the site; read it as the host origin instead of defining your own. The map
+- Keys starting with `MAINSEQUENCE_`, `VITE_COMMAND_CENTER_ORIGIN` and
+  `VITE_COMMAND_CENTER_ORIGINS` are reserved and refused. The platform sets both `VITE_` keys
+  itself in every Vite build: every Command Center origin that may embed the site, and the main
+  one alone; read them as the host origins instead of defining your own. The map
   holds at most 100 variables, and a value at most 8192 characters.
 - Values are literals: the file has no interpolation, and the platform fills in no UID.
 - Keep the values in the workflow file. The platform returns only their names, never their values,
