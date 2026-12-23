@@ -11,9 +11,8 @@ Each message is one request, `POST {rpc_url}/api/chat`, carrying only the newest
 session's canonical record with its provider, model, and thinking level, the person's user uid, the
 application's `context`, and the run configuration
 ([ADR 060](./adr/adr-060-session-backed-chat-request-contract.md)). The conversation lives in the
-session, not in the request. The chat sends only after the Agent has answered
-`GET {rpc_url}/api/chat` ([ADR 093](./adr/adr-093-client-verified-agent-readiness.md)), and
-"Stop" calls `POST {rpc_url}/api/chat/session/cancel` with the reason `user_requested`.
+session, not in the request. The chat sends only when the platform's decision
+admits a message ([ADR 093](./adr/adr-093-client-verified-agent-readiness.md)), and "Stop" calls `POST {rpc_url}/api/chat/session/cancel` with the reason `user_requested`.
 
 ## What the thread draws
 

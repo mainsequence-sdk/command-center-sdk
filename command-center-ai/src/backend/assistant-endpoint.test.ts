@@ -9,11 +9,6 @@ vi.mock("./agent-session-runtime-access.js", () => ({
 }));
 
 import {
-  AGENT_RUNTIME_CLIENT_UNREACHABLE_CODE,
-  AGENT_RUNTIME_WAKE_DEADLINE_MS,
-  resetAgentRuntimeServingState,
-} from "./agent-runtime-serving.js";
-import {
   clearMainSequenceAiResolvedRuntimeAccess,
   fetchMainSequenceAiAssistantResponse,
   fetchVerifiedAgentSessionRuntimeAccess,
@@ -60,7 +55,6 @@ function readyRuntimeAccess() {
 describe("assistant endpoint resolver", () => {
   beforeEach(() => {
     clearMainSequenceAiResolvedRuntimeAccess();
-    resetAgentRuntimeServingState();
     mocks.fetchAgentSessionRuntimeAccess.mockReset();
     vi.unstubAllGlobals();
   });
@@ -115,182 +109,107 @@ describe("assistant endpoint resolver", () => {
       "https://agent-runtime.example.test/api/chat",
       expect.objectContaining({ method: "POST" }),
     );
-    // ADR 093: the Agent is asked whether it answers before the message goes out.
-    expect(fetchMock.mock.calls.map(([, init]) => (init as RequestInit).method)).toEqual([
-      "GET",
-      "POST",
-    ]);
+    // ADR 093: the platform's decision is enough; the message is the only request to the Agent.
+    expect(fetchMock.mock.calls.map(([, init]) => (init as RequestInit).method)).toEqual(["POST"]);
   });
 
-  it("uses Sending to the Agent only after invoking the runtime transport", async () => {
+  it("reports a message this browser could not deliver at once, and never sends it twice", async () => {
     mocks.fetchAgentSessionRuntimeAccess.mockResolvedValue(readyRuntimeAccess());
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const error = await fetchMainSequenceAiAssistantResponse({
+      connection,
+      agentName: "Research Planner",
+      currentSessionId: "session-uid-91",
+      method: "POST",
+      organizationEnvironmentUid,
+      requestPath: "/api/chat",
+      sessionToken: "session-token",
+    }).catch((caught: unknown) => caught);
+
+    // A failed request is not a decision about the Agent: never "waking", never blocked.
+    expect(error).not.toBeInstanceOf(RuntimeInteractionBlockedError);
+    expect(error).toBeInstanceOf(MainSequenceAiError);
+    expect(error).toMatchObject({
+      code: "agent_unreachable",
+      detail: "Failed to fetch",
+      rawMessage: "This browser could not reach Research Planner.",
+      source: "assistant_backend_http",
+    });
+    expect(JSON.stringify(error)).not.toContain("runtime-token");
+    expect(fetchMock.mock.calls.map(([, init]) => (init as RequestInit).method)).toEqual(["POST"]);
+  });
+
+  it("does not call a message the person cancelled unreachable", async () => {
+    mocks.fetchAgentSessionRuntimeAccess.mockResolvedValue(readyRuntimeAccess());
+    const controller = new AbortController();
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(new Response(null, { status: 200 }))
-        .mockRejectedValue(new Error("network unavailable")),
+      vi.fn().mockImplementation(async () => {
+        controller.abort();
+        throw new DOMException("The operation was aborted.", "AbortError");
+      }),
     );
 
-    const error = await fetchMainSequenceAiAssistantResponse({
-      connection,
-      currentSessionId: "session-uid-91",
-      method: "POST",
-      organizationEnvironmentUid,
-      requestPath: "/api/chat",
-      sessionToken: "session-token",
-    }).catch((caught: unknown) => caught);
-
-    expect(error).toBeInstanceOf(MainSequenceAiError);
-    expect((error as MainSequenceAiError).source).toBe("assistant_backend_http");
-    expect((error as MainSequenceAiError).code).toBe("agent_unreachable");
-    expect((error as Error).message).toContain("Sending to the Agent");
-  });
-
-  it("holds the message while an Agent the platform calls ready does not answer", async () => {
-    mocks.fetchAgentSessionRuntimeAccess.mockResolvedValue(readyRuntimeAccess());
-    const fetchMock = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-    vi.stubGlobal("fetch", fetchMock);
-
-    const error = await fetchMainSequenceAiAssistantResponse({
-      connection,
-      agentName: "Research Planner",
-      currentSessionId: "session-uid-91",
-      method: "POST",
-      organizationEnvironmentUid,
-      requestPath: "/api/chat",
-      sessionToken: "session-token",
-    }).catch((caught: unknown) => caught);
-
-    expect(error).toBeInstanceOf(RuntimeInteractionBlockedError);
-    const blocked = error as RuntimeInteractionBlockedError;
-    expect(blocked.source).toBe("frontend_request_not_sent");
-    expect(blocked.runtimeInteraction).toMatchObject({ state: "waking", canSubmit: false });
-    expect(blocked.runtimeInteraction.notice?.message).toContain("Research Planner");
-    expect(blocked.runtimePresence.wake?.state).toBe("in_progress");
-    // Only the readiness check went out; the message itself was never sent.
-    expect(fetchMock.mock.calls.map(([, init]) => (init as RequestInit).method)).toEqual(["GET"]);
-  });
-
-  it("treats a 502, 503 or 504 for an Agent that is not up as not serving", async () => {
-    mocks.fetchAgentSessionRuntimeAccess.mockResolvedValue(readyRuntimeAccess());
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 503 })));
-
-    const runtimeAccess = await fetchVerifiedAgentSessionRuntimeAccess({
-      connection,
-      agentName: "Research Planner",
-      sessionId: "session-uid-91",
-      token: "session-token",
-    });
-
-    expect(runtimeAccess.isReady).toBe(false);
-    expect(runtimeAccess.runtimeInteraction.state).toBe("waking");
-    // The platform's address and token are kept for the next check.
-    expect(runtimeAccess.rpcUrl).toBe("https://agent-runtime.example.test");
-    expect(runtimeAccess.token).toBe("runtime-token");
-  });
-
-  it("follows an idle Agent from waking to ready across the poller's checks", async () => {
-    mocks.fetchAgentSessionRuntimeAccess.mockImplementation(async () => readyRuntimeAccess());
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockResolvedValueOnce(new Response(null, { status: 503 }))
-      .mockResolvedValue(new Response(null, { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    const check = () =>
-      fetchVerifiedAgentSessionRuntimeAccess({
-        connection,
-        agentName: "Research Planner",
-        sessionId: "session-uid-91",
-        token: "session-token",
-      });
-
-    const first = await check();
-    const second = await check();
-    const third = await check();
-
-    expect(first.runtimeInteraction.state).toBe("waking");
-    expect(second.runtimeInteraction.state).toBe("waking");
-    // One wake, one clock: the elapsed time on screen does not restart with every check.
-    expect(second.runtimePresence.wake?.requestedAt).toBe(first.runtimePresence.wake?.requestedAt);
-    expect(third.runtimeInteraction).toMatchObject({ state: "ready", canSubmit: true });
-    expect(third.isReady).toBe(true);
-
-    // The message that was held goes out without asking the Agent a fourth time.
-    await fetchMainSequenceAiAssistantResponse({
-      connection,
-      currentSessionId: "session-uid-91",
-      method: "POST",
-      organizationEnvironmentUid,
-      requestPath: "/api/chat",
-      sessionToken: "session-token",
-    });
-    expect(fetchMock.mock.calls.map(([, init]) => (init as RequestInit).method)).toEqual([
-      "GET",
-      "GET",
-      "GET",
-      "POST",
-    ]);
-  });
-
-  it("says the Agent cannot be reached once checks stay unanswered, and recovers with one send", async () => {
-    mocks.fetchAgentSessionRuntimeAccess.mockImplementation(async () => readyRuntimeAccess());
-    const fetchMock = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-    vi.stubGlobal("fetch", fetchMock);
-    const nowSpy = vi.spyOn(Date, "now");
-    const access = {
-      connection,
-      agentName: "Research Planner",
-      token: "session-token",
-      sessionId: "session-uid-91",
-    };
-    const send = () =>
+    await expect(
       fetchMainSequenceAiAssistantResponse({
         connection,
-        agentName: "Research Planner",
         currentSessionId: "session-uid-91",
         method: "POST",
         organizationEnvironmentUid,
         requestPath: "/api/chat",
         sessionToken: "session-token",
-      });
-    const sends = () =>
-      fetchMock.mock.calls.filter(([, init]) => (init as RequestInit).method === "POST").length;
-
-    try {
-      let clock = Date.parse("2026-12-23T10:00:00Z");
-      nowSpy.mockImplementation(() => clock);
-      const first = await fetchVerifiedAgentSessionRuntimeAccess(access);
-      expect(first.runtimeInteraction.state).toBe("waking");
-      clock += AGENT_RUNTIME_WAKE_DEADLINE_MS - 1_000;
-      const beforeDeadline = await fetchVerifiedAgentSessionRuntimeAccess(access);
-      expect(beforeDeadline.runtimeInteraction.state).toBe("waking");
-
-      clock += 1_000;
-      const unreachable = await fetchVerifiedAgentSessionRuntimeAccess(access);
-      expect(unreachable.isReady).toBe(false);
-      expect(unreachable.runtimeInteraction).toMatchObject({
-        state: "unavailable",
-        canSubmit: false,
-        notice: { code: AGENT_RUNTIME_CLIENT_UNREACHABLE_CODE },
-      });
-      expect(JSON.stringify(unreachable.runtimeInteraction)).not.toContain("runtime-token");
-
-      await expect(send()).rejects.toBeInstanceOf(RuntimeInteractionBlockedError);
-      expect(sends()).toBe(0);
-
-      fetchMock.mockImplementation(async () => new Response(null, { status: 200 }));
-      const recovered = await fetchVerifiedAgentSessionRuntimeAccess(access);
-      expect(recovered.runtimeInteraction).toMatchObject({ state: "ready", canSubmit: true });
-      await send();
-      expect(sends()).toBe(1);
-    } finally {
-      nowSpy.mockRestore();
-    }
+        signal: controller.signal,
+      }),
+    ).rejects.toMatchObject({ code: null });
   });
 
-  it("never upgrades or re-checks a decision the platform already blocks", async () => {
+  it("passes the platform's ready decision through without a request to the Agent", async () => {
+    const ready = readyRuntimeAccess();
+    mocks.fetchAgentSessionRuntimeAccess.mockResolvedValue(ready);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchVerifiedAgentSessionRuntimeAccess({
+        connection,
+        agentName: "Research Planner",
+        sessionId: "session-uid-91",
+        token: "session-token",
+      }),
+    ).resolves.toBe(ready);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps a message from going out while the platform says the Agent is waking", async () => {
+    mocks.fetchAgentSessionRuntimeAccess.mockResolvedValue({
+      ...readyRuntimeAccess(),
+      runtimeInteraction: {
+        state: "waking" as const,
+        canSubmit: false,
+        notice: null,
+        operation: null,
+        retryAfterMs: 2_000,
+      },
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchMainSequenceAiAssistantResponse({
+        connection,
+        currentSessionId: "session-uid-91",
+        method: "POST",
+        organizationEnvironmentUid,
+        requestPath: "/api/chat",
+        sessionToken: "session-token",
+      }),
+    ).rejects.toMatchObject({ runtimeInteraction: { state: "waking", retryAfterMs: 2_000 } });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("never changes a decision the platform blocks", async () => {
     const blockedAccess = {
       ...readyRuntimeAccess(),
       runtimeInteraction: {

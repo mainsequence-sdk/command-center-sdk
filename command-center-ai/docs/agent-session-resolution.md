@@ -163,25 +163,13 @@ The returned `runtime_interaction` is the admission decision (`activeRuntimeInte
 `runtime_presence` is progress and diagnostic data (`activeRuntimePresence`). It never overrides
 `runtime_interaction`.
 
-A `ready` decision is then confirmed with the Agent itself
-([ADR 093](./adr/adr-093-client-verified-agent-readiness.md)), because the platform reports every
-deployed Agent as ready whether or not it is running:
+A `ready` decision opens the composer as it is. The engine sends no request of its own to the Agent
+first ([ADR 093](./adr/adr-093-client-verified-agent-readiness.md)): the platform answers `ready` only
+for an Agent that serves, and starts an idle one when it is asked. A newly selected session stays
+`checking` (locked, no notice) until the platform's first answer returns; if that request fails, the
+notice says the chat is still checking and names the Agent.
 
-```http
-GET {rpc_url}/api/chat
-Authorization: Bearer {runtime token}
-```
-
-Any answer other than `502`, `503` or `504` means the Agent serves. Otherwise it may still be
-starting: the decision becomes `waking`, the composer stays locked, and the engine asks again until
-the Agent answers. When five minutes of checks get no answer at all (a network failure, a timeout,
-or an origin the Agent does not admit, which a page cannot tell apart), the decision becomes
-`unavailable` with the notice code `agent_runtime_client_unreachable`: the notice says this browser
-cannot reach the Agent and offers "Check again", and the checks go on every ten seconds. That first request is also what starts an idle Agent. A newly selected session
-stays `checking` (locked, no notice) until the first confirmation returns; if that request fails,
-the notice says the chat is still checking and names the Agent.
-
-A decision older than one minute is confirmed again when the chat comes back into view (locked and
+A decision older than one minute is asked for again when the chat comes back into view (locked and
 silent until it is), when the page returns after being hidden for a minute or more, and when
 `revalidateStaleRuntimeAccess()` is called, which the composer does when it takes focus.
 `refreshActiveSessionRuntimeAccess()` asks once, at once, for a "Check again" action.
@@ -198,8 +186,7 @@ platform owns the history.
 Before a request leaves, the engine:
 
 - refuses it unless the session is ready and its canonical detail payload has loaded;
-- resolves runtime access again. The confirmation above is part of it (remembered for fifteen
-  seconds), so a message is sent only to an Agent that just answered;
+- resolves runtime access again, so a message is sent only when the platform has just admitted it;
 - builds the body of [ADR 060](./adr/adr-060-session-backed-chat-request-contract.md): the
   canonical `session`, `runtime_session_uid`, `threadId`, `user_uid`, the selected reasoning effort
   as `runConfig`, and the application's `viewContext` as `context`.
@@ -210,8 +197,10 @@ as `ui-message-stream`. It does not select a transport by Agent type.
 A send that meets a transient decision is held (`requestThroughRuntimeWake`) while the engine
 polls, and goes out once the Agent can take it. A terminal decision, a cancelled run,
 or a wait past its deadline fails it. A message request that fails at the network level is never
-re-sent; when the Agent answered the check but the message could not reach it, the engine checks
-the runtime again.
+re-sent, because it may have arrived. `isActiveAgentUnreachable` turns true at once, the thread shows
+"Cannot reach \<Agent>" with "Check again", and the platform is asked for its decision again. The
+composer stays open. While that state lasts, `refreshActiveSessionRuntimeAccess()` also sends one
+`GET {rpc_url}/api/chat`; any answer from the Agent, or a blocked platform decision, clears it.
 
 `cancelActiveSession()` stops the local run, clears the session's working state at once, and then
 calls `POST {rpc_url}/api/chat/session/cancel`.
@@ -331,7 +320,6 @@ in Command Center takes both from its own API when the page loads; see
 - `src/backend/agent-session-runtime-access.ts`: runtime-access request and normalization.
 - `src/backend/assistant-endpoint.ts`: runtime endpoint/token resolution and authenticated
   requests.
-- `src/backend/agent-runtime-serving.ts`: the check that the Agent answers (ADR 093).
 
 ## Invariants
 

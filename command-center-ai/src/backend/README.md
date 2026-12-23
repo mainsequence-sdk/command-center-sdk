@@ -58,12 +58,7 @@ proxy.
   `runtime_interaction` and `runtime_presence` envelopes.
 - `assistant-endpoint.ts` resolves a concrete session's runtime endpoint and bearer token, then
   owns consistent authorization refresh-and-retry behavior for runtime requests.
-  `fetchVerifiedAgentSessionRuntimeAccess` is the access every caller uses: the platform decision
-  plus the check that the Agent answers (ADR 093).
-- `agent-runtime-serving.ts` is that check: one `GET {rpc_url}/api/chat` with the runtime token,
-  the fifteen-second memo of an Agent that answered, the wake clock of one that does not, and the
-  client-built `waking`, `checking`, and unreachable decisions. A `502`, `503` or `504` is a start;
-  a failed or timed-out request is no answer, and five minutes of only those is "cannot reach".
+  A request that gets no answer fails with `agent_unreachable` and is not sent again (ADR 093).
 - `runtime-interaction.ts` normalizes the backend admission decision and identifies transient
   states without deriving policy from diagnostics. `requestThroughRuntimeWake` holds a request
   that met a transient decision until the shared poller reports the Agent ready, then sends it.
@@ -110,13 +105,9 @@ and token as one access bundle.
 `runtime_interaction.can_submit` is the admission decision. Notice copy, severity, operation,
 and retry timing are backend-owned. `runtime_presence` is diagnostic only.
 
-One exception, ADR 093: the platform answers `ready` for every deployed Agent, idle or not, so a
-`ready` is confirmed by asking the Agent itself. Until it answers, the access result carries a
-client-built `waking` decision (`can_submit: false`) and every consumer waits as for a
-platform-reported wake. After five minutes without any answer it carries `unavailable` with a retry
-delay instead, which blocks and keeps polling like any other transient decision. Only a `ready` can be downgraded; a blocked or transient platform decision
-is never upgraded or re-checked. A message request is sent only after a check succeeded and is
-never re-sent after a network failure.
+The client never verifies, upgrades, or downgrades that decision (ADR 093). What it adds is the
+`agent_unreachable` error of its own failed request to the Agent, which says nothing about whether the
+Agent runs. A message request is never re-sent after a network failure.
 
 Runtime code must not read user preferences, discover services, or choose an Agent implicitly.
 Whoever mounts the chat chooses the Agent and the session; after that every session uses this

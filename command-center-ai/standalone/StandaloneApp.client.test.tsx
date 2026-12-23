@@ -25,7 +25,7 @@ import {
   fetchModelProviderSignInAttempt,
   fetchSessionHistory,
   fetchSessionInsights,
-  fetchVerifiedAgentSessionRuntimeAccess,
+  fetchAgentSessionRuntimeAccess,
   getOrCreateAgentSessionRequest,
   isAgentSessionNotFoundError,
   ModelProviderApiError,
@@ -322,7 +322,8 @@ describe("the standalone chat against the stand-in", () => {
     expect(
       standIn.findRequests("POST", `/api/v1/agent-sessions/${session.uid}/resolve-runtime-access/`),
     ).not.toHaveLength(0);
-    expect(standIn.findRequests("GET", "/api/chat")).not.toHaveLength(0);
+    // The platform's decision opens the composer; nothing is asked of the Agent (ADR 093).
+    expect(standIn.findRequests("GET", "/api/chat")).toHaveLength(0);
     expect(standIn.findRequests("GET", "/api/v1/model-providers/")).toHaveLength(1);
 
     // The person's token goes to the platform, the runtime token to the Agent, and every request
@@ -634,7 +635,7 @@ describe("the stand-in answers the package's clients", () => {
     expect(history.messages).toEqual([]);
     const insights = await fetchSessionInsights({ connection, sessionId: opened.sessionId, token });
     expect(insights).toMatchObject({ harness: "tau", hasInsights: false });
-    const access = await fetchVerifiedAgentSessionRuntimeAccess({ connection, sessionId: opened.sessionId, token });
+    const access = await fetchAgentSessionRuntimeAccess({ connection, sessionId: opened.sessionId, token });
     expect(access).toMatchObject({ mode: "token", rpcUrl: standIn.identity.runtimeUrl, runtimeInteraction: { canSubmit: true } });
     await cancelChatSession({
       body: { runtimeSessionUid: opened.sessionId, threadId: opened.sessionId, userUid: createdByUserUid },

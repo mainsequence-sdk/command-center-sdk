@@ -36,9 +36,8 @@ type or name. Every interaction follows the same sequence:
 4. follow the returned `runtime_interaction` admission decision;
 5. send to the returned `rpc_url` with the returned bearer token.
 
-`runtime_presence` is diagnostic. It does not override `runtime_interaction.can_submit`. A
-`ready` decision is additionally confirmed with the Agent itself while the platform cannot tell a
-serving Agent from an idle one ([ADR 093](./adr-093-client-verified-agent-readiness.md)).
+`runtime_presence` is diagnostic. It does not override `runtime_interaction.can_submit`, and neither
+does the client ([ADR 093](./adr-093-client-verified-agent-readiness.md)).
 
 ### 2. Retire the compatibility service clients
 

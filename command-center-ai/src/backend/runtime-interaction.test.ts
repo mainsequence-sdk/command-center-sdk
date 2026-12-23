@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildClientCheckingRuntimeInteraction,
   isTransientRuntimeInteraction,
   normalizeAgentRuntimeInteraction,
   RuntimeInteractionBlockedError,
@@ -99,5 +100,17 @@ describe("runtime interaction contract", () => {
     expect(error.source).toBe("frontend_request_not_sent");
     expect(error.message).toContain("Request was never sent");
     expect(error.message).not.toContain("Sending to the Agent");
+  });
+
+  it("locks silently for the first request and says why once one has failed", () => {
+    expect(buildClientCheckingRuntimeInteraction()).toMatchObject({
+      state: "checking",
+      canSubmit: false,
+      notice: null,
+    });
+    expect(
+      buildClientCheckingRuntimeInteraction({ agentName: "Research Planner", retrying: true }).notice
+        ?.message,
+    ).toBe("Could not confirm that Research Planner is ready. Trying again.");
   });
 });

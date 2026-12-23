@@ -10,7 +10,6 @@ import {
 } from "@assistant-ui/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildClientUnreachableRuntimeState } from "../backend/agent-runtime-serving.js";
 import { type AgentRuntimeInteraction, type AgentRuntimePresence } from "../backend/runtime-interaction.js";
 
 // The signed-in person, as the application passes them to the thread.
@@ -98,6 +97,7 @@ const feature = {
   isActiveSessionLoading: false,
   isActiveSessionReady: true,
   isAssistantRuntimeStarting: false,
+  isActiveAgentUnreachable: false,
   connection: { apiBaseUrl: "https://platform.test", rewriteRequestUrl: null },
   isDefaultSession: true,
   isCancellingSession: false,
@@ -133,6 +133,7 @@ function setFeature(overrides: Partial<typeof feature>) {
     isActiveSessionLoading: false,
     isActiveSessionReady: true,
     isAssistantRuntimeStarting: false,
+    isActiveAgentUnreachable: false,
     sessionNotice: null,
     ...overrides,
   });
@@ -409,36 +410,32 @@ describe("ChatThread connecting stage and runtime status", () => {
     expect(feature.refreshActiveSessionRuntimeAccess).toHaveBeenCalledTimes(1);
   });
 
-  it.each([true, false])(
-    "says the Agent cannot be reached and offers a re-check (history on screen: %s)",
-    (hasHistory) => {
-      feature.refreshActiveSessionRuntimeAccess.mockClear();
-      const { runtimeInteraction, runtimePresence } = buildClientUnreachableRuntimeState({
-        agentName: "MainSequence Tutorial Helper",
-        unreachableSince: Date.now() - 420_000,
-      });
-      setFeature({
-        activeRuntimeInteraction: runtimeInteraction,
-        activeRuntimePresence: runtimePresence,
-        isAssistantRuntimeStarting: true,
-      });
-      render("page", hasHistory ? undefined : []);
+  it("says at once that this browser cannot reach a ready Agent, and leaves the composer open", async () => {
+    let finishCheck: () => void = () => {};
+    feature.refreshActiveSessionRuntimeAccess.mockClear();
+    feature.refreshActiveSessionRuntimeAccess.mockImplementationOnce(
+      () => new Promise<void>((resolve) => { finishCheck = resolve; }),
+    );
+    setFeature({ activeRuntimeInteraction: interaction("ready"), isActiveAgentUnreachable: true });
+    render("page");
 
-      expect(stage() === null).toBe(hasHistory);
-      expect(container.textContent).toContain("Cannot reach MainSequence Tutorial Helper");
-      expect(container.textContent).toContain("this browser gets no answer from it");
-      expect(container.querySelector("[data-runtime-elapsed]")?.textContent).toMatch(/^7m/);
-      expect(container.textContent).not.toMatch(/waking up|was idle|Starting|one to three minutes/);
-      expect(textarea()?.disabled).toBe(true);
-      expect(textarea()?.placeholder).toContain("cannot be reached");
-      expect(sendButton()?.disabled).toBe(true);
+    const notice = container.querySelector('[role="status"]');
+    expect(notice?.textContent).toContain("Cannot reach MainSequence Tutorial Helper");
+    expect(notice?.textContent).toContain("it may have arrived");
+    expect(container.textContent).not.toMatch(/waking|starting|was idle|taking longer/i);
+    expect(textarea()?.disabled).toBe(false);
 
-      act(() => {
-        container.querySelector<HTMLButtonElement>("[data-runtime-check-again]")?.click();
-      });
-      expect(feature.refreshActiveSessionRuntimeAccess).toHaveBeenCalledTimes(1);
-    },
-  );
+    const checkAgain = () => container.querySelector<HTMLButtonElement>("[data-agent-reach-check-again]");
+    act(() => checkAgain()?.click());
+    expect(feature.refreshActiveSessionRuntimeAccess).toHaveBeenCalledTimes(1);
+    expect(checkAgain()?.disabled).toBe(true);
+    await act(async () => finishCheck());
+    expect(checkAgain()?.disabled).toBe(false);
+
+    setFeature({ activeRuntimeInteraction: interaction("ready") });
+    render("page");
+    expect(container.textContent).not.toContain("Cannot reach");
+  });
 
   it("does not let an old expired wake lend its detail or its clock to a later check", () => {
     setFeature({

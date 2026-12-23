@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.0.20
+
+Compatibility axes: runtime admission behavior; additive npm API (`isActiveAgentUnreachable` on the
+engine value, the `fetchAgentSessionRuntimeAccess` export); `fetchVerifiedAgentSessionRuntimeAccess` is
+deprecated and returns the platform's decision unchanged; and one line of the
+`design-agent-conversation-capabilities` skill. The package no longer calls `GET {rpc_url}/api/chat`
+before a session opens or a message is sent. This relies on a platform that reports an idle Agent as
+`waking` and starts it. Stylesheet classes, storage keys and values, skill paths, installer behavior,
+SDK peer range, and platform payloads are unchanged.
+
+- **The platform's decision is no longer overridden** (#36,
+  [ADR 093](docs/adr/adr-093-client-verified-agent-readiness.md)). Chat's own readiness check is
+  removed, with its `waking` and `agent_runtime_client_unreachable` decisions from 0.0.19 and before. A
+  platform `ready` opens the composer; `waking` and `unavailable` show the platform's words.
+- **A message this browser cannot deliver is reported at once.** The thread says "Cannot reach
+  \<Agent>" with "Check again", never "starting", and the composer stays open. The message is not sent
+  again, because it may have arrived. `agent_unreachable` errors name the Agent, with the browser's
+  own message in `detail`.
+
 ## 0.0.19
 
 Compatibility axes: the client-built runtime decision of `fetchVerifiedAgentSessionRuntimeAccess`

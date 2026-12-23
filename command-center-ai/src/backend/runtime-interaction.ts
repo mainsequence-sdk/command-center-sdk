@@ -199,6 +199,34 @@ export function isTransientRuntimeInteraction(
   );
 }
 
+/**
+ * The lock of a selected session whose decision has not come back from the platform yet: silent,
+ * so an answer that comes at once shows nothing. Once a request has failed the lock says why, so
+ * it never looks like a frozen composer.
+ */
+export function buildClientCheckingRuntimeInteraction({
+  agentName,
+  retrying = false,
+}: {
+  agentName?: string | null;
+  retrying?: boolean;
+} = {}): AgentRuntimeInteraction {
+  return {
+    state: "checking",
+    canSubmit: false,
+    notice: retrying
+      ? {
+          code: "agent_runtime_client_check_retrying",
+          severity: "warning",
+          title: "Still checking",
+          message: `Could not confirm that ${agentName?.trim() || "the agent"} is ready. Trying again.`,
+        }
+      : null,
+    operation: null,
+    retryAfterMs: null,
+  };
+}
+
 export class RuntimeInteractionBlockedError extends MainSequenceAiError {
   readonly runtimeInteraction: AgentRuntimeInteraction;
   readonly runtimePresence: AgentRuntimePresence;

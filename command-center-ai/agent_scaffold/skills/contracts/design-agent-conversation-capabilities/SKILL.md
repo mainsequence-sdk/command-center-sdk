@@ -16,7 +16,8 @@ guide is `docs/conversation-contract.md` in the installed package.
   canonical session record (its provider, model, and thinking), the person's user uid, the
   application's `context`, and the run configuration. The conversation lives in the session, not in
   the request.
-- The engine sends only after the Agent has answered `GET {rpc_url}/api/chat`.
+- The engine sends only when the platform's runtime decision admits a message. It asks the Agent
+  `GET {rpc_url}/api/chat` only for "Check again", after a message could not reach it.
 - "Stop" calls `POST {rpc_url}/api/chat/session/cancel` with the reason `user_requested`; a stopped
   run is not an error, and the cut-short answer stays cut short.
 

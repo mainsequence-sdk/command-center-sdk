@@ -15,7 +15,6 @@ import {
   type ThreadMessageLike,
 } from "@assistant-ui/react";
 
-import { buildClientCheckingRuntimeInteraction } from "../backend/agent-runtime-serving.js";
 import {
   createErrorAgentSessionReadiness,
   createIdleAgentSessionReadiness,
@@ -24,7 +23,10 @@ import {
   type AgentSessionInteractionReadiness,
 } from "../backend/agent-session-readiness.js";
 import { buildAgentSessionRequestBodyFragment } from "../backend/agent-session-request.js";
-import { type AgentRuntimePresence } from "../backend/agent-session-runtime-access.js";
+import {
+  fetchAgentSessionRuntimeAccess,
+  type AgentRuntimePresence,
+} from "../backend/agent-session-runtime-access.js";
 import {
   archiveAgentSessionRequest,
   deleteAgentSessionRequest,
@@ -42,7 +44,6 @@ import {
 import {
   clearMainSequenceAiResolvedRuntimeAccess,
   fetchMainSequenceAiAssistantResponse,
-  fetchVerifiedAgentSessionRuntimeAccess,
 } from "../backend/assistant-endpoint.js";
 import { MainSequenceAiError, withMainSequenceAiErrorSource } from "../backend/error-source.js";
 import { buildRuntimeHttpErrorMessage } from "../backend/http-error.js";
@@ -53,6 +54,8 @@ import {
 } from "../backend/model-catalog-api.js";
 import {
   isTransientRuntimeInteraction,
+  RuntimeInteractionBlockedError,
+  buildClientCheckingRuntimeInteraction,
   requestThroughRuntimeWake,
   type AgentRuntimeInteraction,
 } from "../backend/runtime-interaction.js";
@@ -138,11 +141,13 @@ import type {
 import { useLatestMessageDataStreamRuntime } from "./useLatestMessageDataStreamRuntime.js";
 
 // A "ready" can turn into "starting" at any moment, and the platform does not say when. A
-// decision older than this is confirmed again at the moments a person is about to use it
+// decision older than this is asked for again at the moments a person is about to use it
 // (ADR 093): the chat coming into view, the tab returning, the composer taking focus.
 const RUNTIME_ACCESS_RECHECK_AFTER_MS = 60_000;
 const RUNTIME_ACCESS_REVALIDATE_AFTER_HIDDEN_MS = RUNTIME_ACCESS_RECHECK_AFTER_MS;
 const RUNTIME_ACCESS_REVALIDATE_AFTER_IDLE_MS = RUNTIME_ACCESS_RECHECK_AFTER_MS;
+/** How long "Check again" waits for an Agent this browser could not reach. */
+const AGENT_REACHABILITY_CHECK_TIMEOUT_MS = 20_000;
 
 export type ChatRunStatus = "idle" | "queued" | "thinking" | "responding" | "complete" | "error";
 
@@ -230,8 +235,15 @@ export interface ChatEngineValue {
   reorderQueuedMessage: (id: string, toIndex: number) => void;
   clearMessageQueue: () => void;
   sendNextQueuedMessage: () => void;
+  /**
+   * A message request from this browser to the Agent of the active session failed at the network
+   * level (ADR 093). It says nothing about the Agent, whose state is `activeRuntimeInteraction`,
+   * and does not lock the composer. Cleared by the next answer from the Agent.
+   */
+  isActiveAgentUnreachable: boolean;
+  /** "Check again": asks the platform, and the Agent too while this browser cannot reach it. */
   refreshActiveSessionRuntimeAccess: () => Promise<void>;
-  /** Confirms again that the Agent answers when the last decision is old (ADR 093). */
+  /** Asks the platform again when its last decision is old (ADR 093). */
   revalidateStaleRuntimeAccess: () => void;
   defaultSessionError: string | null;
   defaultSessionStatus: DefaultSessionStatus;
@@ -1038,6 +1050,24 @@ function PlatformChatEngineProvider({
     },
     [],
   );
+  // Sessions whose last message request got no answer from the Agent, as this browser saw it.
+  const [unreachableSessionIds, setUnreachableSessionIds] = useState<ReadonlySet<string>>(
+    () => new Set<string>(),
+  );
+  const setSessionAgentUnreachable = useCallback((sessionId: string, unreachable: boolean) => {
+    setUnreachableSessionIds((current) => {
+      if (current.has(sessionId) === unreachable) {
+        return current;
+      }
+      const next = new Set(current);
+      if (unreachable) {
+        next.add(sessionId);
+      } else {
+        next.delete(sessionId);
+      }
+      return next;
+    });
+  }, []);
   const updateSessionRuntimeAccessMeta = useCallback(
     ({
       runtimeInteraction,
@@ -1055,6 +1085,10 @@ function PlatformChatEngineProvider({
       }
 
       sessionRuntimeAccessResolvedAtRef.current[normalizedSessionId] = Date.now();
+      if (runtimeInteraction?.canSubmit === false) {
+        // The platform says why the Agent cannot take a message; that is the answer to show.
+        setSessionAgentUnreachable(normalizedSessionId, false);
+      }
       let visibleRuntimeInteraction = runtimeInteraction;
       const successOperationUid =
         runtimeInteraction?.state === "ready" &&
@@ -1272,10 +1306,12 @@ function PlatformChatEngineProvider({
     sessionRuntimeAccessMetaBySessionId,
     updateSessionRuntimeAccessMeta,
   ]);
-  // One immediate re-resolution of the active session's runtime access,
-  // outside the poller's cadence: the "Check again" belt when a wake runs past
-  // its deadline, and the return from a long-hidden tab, both use it.
-  const refreshActiveSessionRuntimeAccess = useCallback(async () => {
+  const isActiveAgentUnreachable = Boolean(
+    activeSession?.id && unreachableSessionIds.has(activeSession.id),
+  );
+  // One immediate request for the platform's decision on the active session, outside the
+  // poller's cadence. It never contacts the Agent.
+  const refreshPlatformRuntimeAccess = useCallback(async () => {
     const sessionLookupId = resolveAgentSessionLookupId(activeSession);
     if (!activeSession?.id || !sessionLookupId || !canReachPlatform) {
       return;
@@ -1283,9 +1319,8 @@ function PlatformChatEngineProvider({
     sessionRuntimeAccessMetaRequestRef.current?.abort();
     sessionRuntimeAccessMetaRequestRef.current = null;
     try {
-      const runtimeAccess = await fetchVerifiedAgentSessionRuntimeAccess({
+      const runtimeAccess = await fetchAgentSessionRuntimeAccess({
         connection,
-        agentName: activeSession.agent?.name,
         sessionId: sessionLookupId,
         token: sessionToken,
         tokenType: sessionTokenType,
@@ -1303,9 +1338,60 @@ function PlatformChatEngineProvider({
       setRuntimeAccessPollerEpoch((epoch) => epoch + 1);
     }
   }, [activeSession, canReachPlatform, sessionToken, sessionTokenType, updateSessionRuntimeAccessMeta]);
-  const refreshActiveSessionRuntimeAccessRef = useRef(refreshActiveSessionRuntimeAccess);
-  refreshActiveSessionRuntimeAccessRef.current = refreshActiveSessionRuntimeAccess;
-  // An Agent that answered a while ago may have gone idle since. Going to write is the moment to
+  const refreshPlatformRuntimeAccessRef = useRef(refreshPlatformRuntimeAccess);
+  refreshPlatformRuntimeAccessRef.current = refreshPlatformRuntimeAccess;
+  // "Check again". When this browser could not reach the Agent, only a request to the Agent can
+  // tell whether that is over, so the person's click makes one; nothing else does (ADR 093).
+  const refreshActiveSessionRuntimeAccess = useCallback(async () => {
+    const sessionId = activeSession?.id;
+    if (!sessionId || !isActiveAgentUnreachable) {
+      await refreshPlatformRuntimeAccess();
+      return;
+    }
+    clearMainSequenceAiResolvedRuntimeAccess();
+    try {
+      const { resolvedAccess } = await fetchMainSequenceAiAssistantResponse({
+        connection,
+        cache: "no-store",
+        currentSessionId: resolveAgentSessionLookupId(activeSession),
+        method: "GET",
+        organizationEnvironmentUid: activeEnvironmentUid,
+        requestPath: "/api/chat",
+        accept: "application/json",
+        retryOnAuthFailure: false,
+        sessionToken,
+        sessionTokenType,
+        signal: AbortSignal.timeout(AGENT_REACHABILITY_CHECK_TIMEOUT_MS),
+      });
+      // Any HTTP answer means the browser reaches the Agent.
+      setSessionAgentUnreachable(sessionId, false);
+      updateSessionRuntimeAccessMeta({
+        runtimeInteraction: resolvedAccess.runtimeInteraction,
+        runtimePresence: resolvedAccess.runtimePresence,
+        sessionId,
+      });
+    } catch (error) {
+      if (error instanceof RuntimeInteractionBlockedError) {
+        updateSessionRuntimeAccessMeta({
+          runtimeInteraction: error.runtimeInteraction,
+          runtimePresence: error.runtimePresence,
+          sessionId,
+        });
+      }
+      // Otherwise there is still no answer, and the notice on screen stays true.
+    }
+  }, [
+    activeEnvironmentUid,
+    activeSession,
+    connection,
+    isActiveAgentUnreachable,
+    refreshPlatformRuntimeAccess,
+    sessionToken,
+    sessionTokenType,
+    setSessionAgentUnreachable,
+    updateSessionRuntimeAccessMeta,
+  ]);
+  // The platform's decision from a while ago may be old. Going to write is the moment to
   // find out, before the message is typed rather than after it is sent (ADR 093).
   const revalidateStaleRuntimeAccess = useCallback(() => {
     const sessionId = activeSessionRef.current?.id;
@@ -1319,7 +1405,7 @@ function PlatformChatEngineProvider({
     }
     // One re-check per stale period, however many times the composer is focused meanwhile.
     sessionRuntimeAccessResolvedAtRef.current[sessionId] = Date.now();
-    void refreshActiveSessionRuntimeAccessRef.current();
+    void refreshPlatformRuntimeAccessRef.current();
   }, []);
   // An Agent that answered a while ago may have gone idle while this tab was
   // hidden. Re-resolve on return after a long absence so the composer shows
@@ -1337,7 +1423,7 @@ function PlatformChatEngineProvider({
       const hiddenForMs = hiddenSince === null ? 0 : Date.now() - hiddenSince;
       hiddenSince = null;
       if (hiddenForMs >= RUNTIME_ACCESS_REVALIDATE_AFTER_HIDDEN_MS) {
-        void refreshActiveSessionRuntimeAccessRef.current();
+        void refreshPlatformRuntimeAccessRef.current();
       }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -1649,7 +1735,7 @@ function PlatformChatEngineProvider({
         return;
       }
       // The chat came back into view on a decision from a while ago. An Agent that was
-      // ready then may be idle now, so it is confirmed again before the composer opens
+      // ready then may be idle now, so the platform is asked again before the composer opens
       // (ADR 093). The decision changing re-runs this effect, which starts the checks.
       updateSessionRuntimeAccessMeta({
         runtimeInteraction: buildClientCheckingRuntimeInteraction(),
@@ -1666,7 +1752,7 @@ function PlatformChatEngineProvider({
     }
 
     if (!currentMeta) {
-      // Locked until the Agent has answered once for this session (ADR 093). The decision
+      // Locked until the platform has answered once for this session (ADR 093). The decision
       // changing re-runs this effect, which then starts the checks.
       updateSessionRuntimeAccessMeta({
         runtimeInteraction: buildClientCheckingRuntimeInteraction(),
@@ -1725,9 +1811,8 @@ function PlatformChatEngineProvider({
         }
 
         try {
-          const runtimeAccess = await fetchVerifiedAgentSessionRuntimeAccess({
+          const runtimeAccess = await fetchAgentSessionRuntimeAccess({
             connection,
-            agentName: activeSession.agent?.name,
             sessionId: activeSessionLookupId,
             signal: controller.signal,
             token: sessionToken,
@@ -3551,13 +3636,20 @@ function PlatformChatEngineProvider({
         });
       } catch (error) {
         if (error instanceof MainSequenceAiError && error.code === "agent_unreachable") {
-          // The Agent answered the check and then the message could not reach it. It is not
-          // sent again (it may have arrived); the surface re-checks and shows what is true.
-          void refreshActiveSessionRuntimeAccessRef.current();
+          // The platform admitted the message and this browser could not deliver it. It is not
+          // sent again (it may have arrived): the notice says so at once, and the platform is
+          // asked whether the Agent is still ready.
+          if (metaSessionKey) {
+            setSessionAgentUnreachable(metaSessionKey, true);
+          }
+          void refreshPlatformRuntimeAccessRef.current();
         }
         throw error;
       }
       const { resolvedAccess, response, url } = assistantResponse;
+      if (metaSessionKey) {
+        setSessionAgentUnreachable(metaSessionKey, false);
+      }
       updateSessionRuntimeAccessMeta({
         runtimeInteraction: resolvedAccess.runtimeInteraction,
         runtimePresence: resolvedAccess.runtimePresence,
@@ -4361,6 +4453,7 @@ function PlatformChatEngineProvider({
       reorderQueuedMessage: reorderQueuedMessageAction,
       clearMessageQueue: clearMessageQueueAction,
       sendNextQueuedMessage,
+      isActiveAgentUnreachable,
       refreshActiveSessionRuntimeAccess,
       revalidateStaleRuntimeAccess,
       refreshSessionDetail,
@@ -4438,6 +4531,7 @@ function PlatformChatEngineProvider({
       reorderQueuedMessageAction,
       clearMessageQueueAction,
       sendNextQueuedMessage,
+      isActiveAgentUnreachable,
       refreshActiveSessionRuntimeAccess,
       revalidateStaleRuntimeAccess,
       refreshSessionDetail,

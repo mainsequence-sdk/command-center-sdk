@@ -44,7 +44,6 @@ import {
 
 import { Badge, Button } from "@dev-mainsequence/command-center-sdk/controls";
 
-import { isClientUnreachableRuntimeInteraction } from "../backend/agent-runtime-serving.js";
 import {
   isRuntimeInteractionOverdue,
   isTransientRuntimeInteraction,
@@ -1161,9 +1160,7 @@ function useRuntimeStatus(): AgentRuntimeStatus | null {
     state === "waking" && wake && (wake.state === "requested" || wake.state === "in_progress")
       ? wake
       : null;
-  const unreachable = isClientUnreachableRuntimeInteraction(activeRuntimeInteraction);
-  const clock = unreachable ? wake : activeWake;
-  const requestedAt = clock ? Date.parse(clock.requestedAt) : NaN;
+  const requestedAt = activeWake ? Date.parse(activeWake.requestedAt) : NaN;
   const message = activeRuntimeInteraction?.notice?.message ?? null;
   const detail = activeWake ? (activeRuntimePresence?.detail ?? null) : null;
   const elapsedMs = Number.isFinite(requestedAt)
@@ -1177,7 +1174,6 @@ function useRuntimeStatus(): AgentRuntimeStatus | null {
     detail: detail && detail !== message ? detail : null,
     elapsedSeconds: Math.max(0, elapsedMs / 1000),
     overdue,
-    unreachable,
     onCheckAgain: () => {
       void refreshActiveSessionRuntimeAccess();
     },
@@ -1218,7 +1214,14 @@ function RuntimeInteractionNotice({
   hidden?: boolean;
   surface?: "overlay" | "page";
 }) {
-  const { activeAgentName, activeRuntimeInteraction, activeRuntimePresence } = useChatEngine();
+  const {
+    activeAgentName,
+    activeRuntimeInteraction,
+    activeRuntimePresence,
+    isActiveAgentUnreachable,
+    refreshActiveSessionRuntimeAccess,
+  } = useChatEngine();
+  const [isCheckingAgain, setIsCheckingAgain] = useState(false);
   const readyAgentName = activeAgentName?.trim() || "The agent";
   const runtimeStatus = useRuntimeStatus();
   const transient = isTransientRuntimeInteraction(activeRuntimeInteraction);
@@ -1237,7 +1240,7 @@ function RuntimeInteractionNotice({
     const waitedMs =
       transientSinceRef.current === null ? 0 : Date.now() - transientSinceRef.current;
     transientSinceRef.current = null;
-    // Every session is checked once when it opens (ADR 093); an Agent that answers at once
+    // Every session is checked once when it opens (ADR 093); an Agent that is ready at once
     // needs no confirmation, only a wait the person sat through does.
     if (waitedMs >= READY_AFTER_WAIT_MIN_MS && canSubmit) {
       setReadyAfterWait(true);
@@ -1248,7 +1251,22 @@ function RuntimeInteractionNotice({
     }
     return undefined;
   }, [canSubmit, transient]);
+  const reachedAgentName = activeAgentName?.trim() || "the agent";
+  // The one state the browser owns: the platform admitted the message and the request to the
+  // Agent got no answer (ADR 093). It never claims that the Agent is starting or down.
+  const unreachableNotice = isActiveAgentUnreachable
+    ? {
+        code: "agent_unreachable_from_browser",
+        severity: "warning" as const,
+        title: `Cannot reach ${reachedAgentName}`,
+        message:
+          `This browser got no answer from ${reachedAgentName}. Your message is not sent again, ` +
+          "because it may have arrived. Check your network, VPN and browser extensions. If it " +
+          `continues, ask your administrator whether this site may connect to ${reachedAgentName}.`,
+      }
+    : null;
   const notice =
+    unreachableNotice ??
     activeRuntimeInteraction?.notice ??
     (readyAfterWait
       ? {
@@ -1288,7 +1306,7 @@ function RuntimeInteractionNotice({
           <div
             className={cx("ms-chat-notice__icon", `ms-chat-notice__icon--${tone}`)}
           >
-            {transient && !runtimeStatus?.unreachable ? (
+            {transient ? (
               <Loader2 className="ms-chat-icon-md ms-chat-spin" />
             ) : notice.severity === "success" ? (
               <Sparkles className="ms-chat-icon-md" />
@@ -1301,6 +1319,24 @@ function RuntimeInteractionNotice({
             <div className="ms-chat-notice__detail">{notice.message}</div>
             {runtimeStatus ? (
               <AgentRuntimeStatusLines status={{ ...runtimeStatus, message: null }} />
+            ) : null}
+            {unreachableNotice ? (
+              <div className="ms-chat-runtime-status">
+                <Button
+                  type="button"
+                  size="small"
+                  variant="outline"
+                  className="ms-chat-runtime-status__action"
+                  disabled={isCheckingAgain}
+                  onClick={() => {
+                    setIsCheckingAgain(true);
+                    void refreshActiveSessionRuntimeAccess().finally(() => setIsCheckingAgain(false));
+                  }}
+                  data-agent-reach-check-again
+                >
+                  {isCheckingAgain ? "Checking..." : "Check again"}
+                </Button>
+              </div>
             ) : null}
             {notice.severity === "error" && activeRuntimeInteraction?.operation?.supportReference ? (
               <div className="ms-chat-notice__reference">
@@ -1498,14 +1534,11 @@ function resolveComposerGate({
     sessionUnavailable,
   });
   const agentDisplayName = activeAgentName?.trim() || "The agent";
-  // Every session is checked once when it opens; only an agent that does not answer is waking.
-  const agentUnreachable = isClientUnreachableRuntimeInteraction(activeRuntimeInteraction);
+  // Every session is checked once when it opens; whether the agent is waking is the platform's word.
   const agentWaitingCopy =
     activeRuntimeInteraction?.state === "checking"
       ? `Checking that ${activeAgentName?.trim() || "the agent"} is ready...`
-      : agentUnreachable
-        ? `${agentDisplayName} cannot be reached`
-        : `${agentDisplayName} is waking up`;
+      : `${agentDisplayName} is waking up`;
   const canShowStopControl = Boolean(isSessionBusy && showStopControl);
   const modelsUnavailableMessage = modelCatalogError
     ? formatModelsUnavailableMessage(availableModelsError)
@@ -1531,9 +1564,7 @@ function resolveComposerGate({
       : sessionLoading
         ? "loading"
         : runtimeStartingOrWaking
-          ? agentUnreachable
-            ? "unavailable"
-            : "waking"
+          ? "waking"
           : modelsResolving || modelsAwaitingInteraction
             ? "loading-models"
             : modelsUnavailable
@@ -1551,7 +1582,7 @@ function resolveComposerGate({
     status === "no-session"
       ? "Select or start a session to continue."
       : status === "unavailable"
-        ? (formattedSessionUnavailableMessage ?? agentWaitingCopy)
+        ? formattedSessionUnavailableMessage
         : status === "loading"
           ? "Loading session..."
           : status === "waking"

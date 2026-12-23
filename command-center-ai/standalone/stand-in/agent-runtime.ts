@@ -3,8 +3,8 @@ import type { StandInContext } from "./identity";
 import type { StandInModelProviders } from "./model-providers";
 import type { StandInSession, StandInSessions } from "./sessions";
 
-// The Agent's runtime at the `rpc_url` runtime access returns: the check that it answers
-// (ADR 093), the chat turn streamed back as `ui-message-stream` (ADR 060), and cancel. Frames use
+// The Agent's runtime at the `rpc_url` runtime access returns: the check behind
+// "Check again" (ADR 093), the chat turn streamed back as `ui-message-stream` (ADR 060), and cancel. Frames use
 // the names the package's decoder reads (`src/engine/useLatestMessageDataStreamRuntime.ts`).
 
 export type StandInTurnStatus = "streaming" | "held" | "completed" | "failed" | "stopped";

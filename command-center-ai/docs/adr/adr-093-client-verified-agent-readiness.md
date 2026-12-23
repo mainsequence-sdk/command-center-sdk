@@ -1,15 +1,52 @@
 # ADR 093: Client-Verified Agent Readiness
 
-- Status: Accepted
+- Status: Accepted; reduced to the send-time rule on 2026-12-23. The client no longer verifies readiness
 - Date: 2026-09-17
 - Amended: 2026-09-18: an old decision is confirmed again when the chat comes into view, and a
   held message stays held through a second "starting" answer
-- Amended: 2026-12-23: checks without any answer for the whole allowance read as "cannot reach",
-  not as a start (section 8)
+- Amended: 2026-12-23: checks without any answer for the whole allowance read as "cannot reach"
+  (section 8, released in 0.0.19 and withdrawn with the rest in 0.0.20)
 - Related:
   - [ADR 060: Main Sequence AI Session-Backed Chat Request Contract](./adr-060-session-backed-chat-request-contract.md)
   - [ADR 087: Queued Chat Messages While the Agent Works](./adr-087-queued-chat-messages-while-the-agent-works.md)
   - [ADR 098: One Communication Contract for Every Agent](./adr-098-one-communication-contract-for-every-agent.md)
+
+## Outcome (2026-12-23)
+
+The platform's `runtime_interaction` is the only source for whether an Agent is ready, starting or
+unavailable. The verification this ADR introduced is removed.
+
+**Why.** It existed because the platform answered `ready` for every deployed Agent, running or not,
+and it was to end when the platform reported a start itself. The platform now does: it answers
+`ready` only while it holds recent evidence that the Agent's current version serves. Otherwise the
+same request starts the Agent and the answer is `waking`, with a notice and `retry_after_ms`, or
+`unavailable`. Verifying that answer added nothing true. A browser request that fails does not say
+why, so a serving Agent that a page could not reach was shown as starting for five minutes.
+
+**What applies now.**
+
+1. The chat follows the platform's decision and words. `ready` opens the composer without a request
+   to the Agent; a transient decision locks it and is asked for again after `retry_after_ms`.
+   Opening a session on an idle Agent still starts it, through that request to the platform.
+2. The client adds one state, because only a browser can know it: a message request that the platform
+   admitted got no answer (`isActiveAgentUnreachable`). The chat says so at once, as "Cannot reach
+   \<Agent>" with "Check again". It is kept apart from `runtime_interaction`, never reads as
+   `waking`, and does not lock the composer. A blocked platform decision replaces it.
+3. The message is not sent again: the Agent may have received it. The platform's decision is asked for
+   again, and only the person sends another message.
+4. "Check again" in that state sends one `GET {rpc_url}/api/chat`. It is the only such request to a
+   platform Agent, and only the person's click makes it. Any HTTP answer clears the state.
+5. `requestThroughRuntimeWake` still holds a message that meets a transient platform decision, with
+   one deadline from the first block (section 5 below).
+6. A platform decision older than one minute is asked for again at the moments of section 6 below,
+   from the platform only.
+7. `checking` is the silent lock while the platform's first answer is on its way.
+
+An Agent that stops after the platform's last evidence can still be admitted for a moment. Its message
+then fails under rule 2, and the platform's next decision shows the start.
+
+The sections below record the original decision. Sections 1 to 4, 7 and 8 are withdrawn; sections 5
+and 6 apply as reduced above.
 
 ## Context
 
@@ -94,7 +131,7 @@ before it treats a `ready` decision as ready.
 `runtime_interaction` from the platform stays authoritative in every other respect: a blocked or
 transient platform decision is never upgraded by the client, only a `ready` can be downgraded.
 
-## Consequences
+## Consequences of the original decision
 
 - People no longer type into, or send to, an Agent that is not up, and they no longer see a
   transport error for a cold start.
@@ -108,5 +145,5 @@ transient platform decision is never upgraded by the client, only a `ready` can 
 
 ## Backend Contract Impact
 
-None. The verification uses the existing `GET /api/chat` route of the Agent and the token the
-platform already issues.
+None. "Check again" uses the existing `GET /api/chat` route of the Agent and the token the platform
+already issues.

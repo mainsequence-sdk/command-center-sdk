@@ -1067,6 +1067,7 @@ export function LocalChatEngineProvider({
       updateQueue(currentSessionIdRef.current, (queue) => reorderQueuedMessage(queue, id, toIndex)),
     clearMessageQueue: () => updateQueue(currentSessionIdRef.current, () => clearMessageQueue()),
     sendNextQueuedMessage,
+    isActiveAgentUnreachable: false,
     refreshActiveSessionRuntimeAccess: checkRuntime,
     revalidateStaleRuntimeAccess,
     defaultSessionError: null,

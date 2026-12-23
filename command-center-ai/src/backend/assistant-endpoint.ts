@@ -1,10 +1,4 @@
 import {
-  buildClientUnreachableRuntimeState,
-  buildClientWakingRuntimeState,
-  forgetAgentRuntimeServing,
-  verifyAgentRuntimeServing,
-} from "./agent-runtime-serving.js";
-import {
   fetchAgentSessionRuntimeAccess,
   type AgentRuntimePresence,
   type AgentSessionRuntimeAccess,
@@ -283,70 +277,19 @@ function normalizeRuntimeSessionId(value: string | number | null | undefined) {
 }
 
 /**
- * ADR 093: the platform's "ready" only says the Agent is deployed. Before Command Center treats
- * it as ready, the Agent has to answer on the address the message will use; until it does, the
- * result carries a client-built `waking` decision and every consumer waits as for any wake. When
- * no check gets any answer for the whole allowance, the decision becomes "cannot reach" instead.
+ * @deprecated Use `fetchAgentSessionRuntimeAccess`. The client no longer verifies the platform's
+ * decision (ADR 093), so this returns it unchanged and `agentName` has no effect.
  */
 export async function fetchVerifiedAgentSessionRuntimeAccess({
-  agentName,
-  connection,
-  sessionId,
-  signal,
-  token,
-  tokenType = "Bearer",
-}: {
+  agentName: _agentName,
+  ...request
+}: Parameters<typeof fetchAgentSessionRuntimeAccess>[0] & {
   agentName?: string | null;
-  connection: ChatBackendConnection;
-  sessionId: string | number;
-  signal?: AbortSignal;
-  token?: string | null;
-  tokenType?: string;
 }): Promise<AgentSessionRuntimeAccess> {
-  const runtimeAccess = await fetchAgentSessionRuntimeAccess({
-    connection,
-    sessionId,
-    signal,
-    token,
-    tokenType,
-  });
-  const rpcUrl = runtimeAccess.rpcUrl?.trim();
-  const runtimeToken = runtimeAccess.token?.trim();
-
-  // Only a "ready" can be downgraded; a blocked or transient platform decision stands.
-  if (
-    !runtimeAccess.runtimeInteraction.canSubmit ||
-    runtimeAccess.mode !== "token" ||
-    !rpcUrl ||
-    !runtimeToken
-  ) {
-    return runtimeAccess;
-  }
-
-  const verdict = await verifyAgentRuntimeServing({
-    connection,
-    signal,
-    token: runtimeToken,
-    url: buildMainSequenceAiAssistantChatUrl(normalizeMainSequenceAiAssistantEndpoint(rpcUrl)),
-  });
-  if (verdict.serving || verdict.wakeStartedAt === null) {
-    return runtimeAccess;
-  }
-
-  return {
-    ...runtimeAccess,
-    isReady: false,
-    ...(verdict.unreachableSince === null
-      ? buildClientWakingRuntimeState({ agentName, wakeStartedAt: verdict.wakeStartedAt })
-      : buildClientUnreachableRuntimeState({
-          agentName,
-          unreachableSince: verdict.unreachableSince,
-        })),
-  };
+  return fetchAgentSessionRuntimeAccess(request);
 }
 
 export async function fetchMainSequenceAiAgentRuntimeHandle({
-  agentName,
   connection,
   currentSessionId,
   organizationEnvironmentUid,
@@ -354,7 +297,6 @@ export async function fetchMainSequenceAiAgentRuntimeHandle({
   sessionToken,
   sessionTokenType = "Bearer",
 }: {
-  agentName?: string | null;
   connection: ChatBackendConnection;
   currentSessionId?: string | number | null;
   organizationEnvironmentUid: string;
@@ -382,8 +324,7 @@ export async function fetchMainSequenceAiAgentRuntimeHandle({
     );
   }
 
-  const runtimeAccess = await fetchVerifiedAgentSessionRuntimeAccess({
-    agentName,
+  const runtimeAccess = await fetchAgentSessionRuntimeAccess({
     connection,
     sessionId: normalizedCurrentSessionId,
     signal,
@@ -399,7 +340,6 @@ export async function fetchMainSequenceAiAgentRuntimeHandle({
 }
 
 async function refreshDynamicAssistantAccess({
-  agentName,
   connection,
   currentSessionId,
   organizationEnvironmentUid,
@@ -407,7 +347,6 @@ async function refreshDynamicAssistantAccess({
   sessionToken,
   sessionTokenType = "Bearer",
 }: {
-  agentName?: string | null;
   connection: ChatBackendConnection;
   currentSessionId?: string | number | null;
   organizationEnvironmentUid: string;
@@ -446,7 +385,6 @@ async function refreshDynamicAssistantAccess({
   refreshPromise = (async () => {
     try {
       const { access } = await fetchMainSequenceAiAgentRuntimeHandle({
-        agentName,
         connection,
         currentSessionId: normalizedCurrentSessionId,
         organizationEnvironmentUid: normalizedEnvironmentUid,
@@ -480,7 +418,6 @@ async function refreshDynamicAssistantAccess({
 }
 
 export async function resolveMainSequenceAiAssistantAccess({
-  agentName,
   connection,
   currentSessionId,
   forceRefresh = false,
@@ -489,6 +426,7 @@ export async function resolveMainSequenceAiAssistantAccess({
   sessionToken,
   sessionTokenType = "Bearer",
 }: {
+  /** @deprecated Has no effect. */
   agentName?: string | null;
   connection: ChatBackendConnection;
   currentSessionId?: string | number | null;
@@ -516,7 +454,6 @@ export async function resolveMainSequenceAiAssistantAccess({
     }
 
     return refreshDynamicAssistantAccess({
-      agentName,
       connection,
       currentSessionId: normalizedCurrentSessionId,
       organizationEnvironmentUid: normalizedEnvironmentUid,
@@ -573,7 +510,7 @@ export async function fetchMainSequenceAiAssistantResponse({
   ...init
 }: Omit<RequestInit, "headers"> & {
   accept?: string;
-  /** Names the Agent in the notice shown while it starts (ADR 093). */
+  /** Names the Agent in the error when this browser cannot reach it. */
   agentName?: string | null;
   connection: ChatBackendConnection;
   currentSessionId?: string | number | null;
@@ -588,7 +525,6 @@ export async function fetchMainSequenceAiAssistantResponse({
 }) {
   const execute = async (forceRefresh: boolean) => {
     const resolvedAccess = await resolveMainSequenceAiAssistantAccess({
-      agentName,
       connection,
       currentSessionId,
       forceRefresh,
@@ -612,17 +548,17 @@ export async function fetchMainSequenceAiAssistantResponse({
         }),
       });
     } catch (error) {
-      // The last verification no longer holds; the next access check asks the Agent again.
-      forgetAgentRuntimeServing(url);
-      throw new MainSequenceAiError(
-        error instanceof Error
-          ? error.message
-          : "The message to the Agent failed before the Agent answered.",
-        {
-          code: init.signal?.aborted ? null : "agent_unreachable",
-          source: "assistant_backend_http",
-        },
-      );
+      const reason = error instanceof Error ? error.message : null;
+      // A page cannot tell a network failure from a refused origin, only that its own request
+      // got no answer. Whether the Agent runs is the platform's to say (ADR 093).
+      throw init.signal?.aborted
+        ? new MainSequenceAiError(reason ?? "The request to the Agent was cancelled.", {
+            source: "assistant_backend_http",
+          })
+        : new MainSequenceAiError(
+            `This browser could not reach ${agentName?.trim() || "the agent"}.`,
+            { code: "agent_unreachable", detail: reason, source: "assistant_backend_http" },
+          );
     }
 
     return {

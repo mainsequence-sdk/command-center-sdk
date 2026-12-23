@@ -53,7 +53,10 @@ export {
 } from "./backend/message-provenance.js";
 
 // Runtime access and readiness (ADR 093)
-export { type AgentSessionRuntimeAccess } from "./backend/agent-session-runtime-access.js";
+export {
+  fetchAgentSessionRuntimeAccess,
+  type AgentSessionRuntimeAccess,
+} from "./backend/agent-session-runtime-access.js";
 export {
   createErrorAgentSessionReadiness,
   createIdleAgentSessionReadiness,
@@ -61,8 +64,8 @@ export {
   createReadyAgentSessionReadiness,
   type AgentSessionInteractionReadiness,
 } from "./backend/agent-session-readiness.js";
-export { buildClientCheckingRuntimeInteraction } from "./backend/agent-runtime-serving.js";
 export {
+  buildClientCheckingRuntimeInteraction,
   isRuntimeInteractionOverdue,
   isTransientRuntimeInteraction,
   requestThroughRuntimeWake,

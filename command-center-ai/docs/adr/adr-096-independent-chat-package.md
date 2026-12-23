@@ -150,7 +150,7 @@ Session collection reads carry `organization_environment_uid`, and user-scoped l
 | Route | Used for |
 | --- | --- |
 | `POST {rpc_url}/api/chat` | Send a message; the answer streams back as `ui-message-stream` |
-| `GET {rpc_url}/api/chat` | The check that the Agent answers (ADR 093) |
+| `GET {rpc_url}/api/chat` | "Check again" after a message could not reach the Agent (ADR 093) |
 | `POST {rpc_url}/api/chat/session/cancel` | Stop the current run |
 
 **A custom provider's own endpoint.** Only the direct test conversation calls it:

@@ -98,14 +98,15 @@ steps, viewport measurements, and drag cleanup. Width stays in memory; no storag
 ## Readiness in the Thread
 
 The engine owns runtime access and its re-checks; the thread renders its decision. A selected
-session is locked and silent while it is `checking`, an Agent that does not answer is `waking`
-with a notice that names it, one that has given this browser no answer for five minutes reads
-"Cannot reach \<Agent>" with "Check again" (composer status `unavailable`), and "\<Agent> is ready" is shown only after a wait of a few seconds or
-more. The composer asks the engine to confirm an old decision again when it takes focus
+session is locked and silent while it is `checking`, an Agent the platform is starting is
+`waking` with the platform's notice, and "\<Agent> is ready" is shown only after a wait of a few seconds or
+more. The composer asks the engine to ask for an old decision again when it takes focus
 (`revalidateStaleRuntimeAccess`). Transient states (checking, starting, waking, updating) lock the
 composer: a draft already written is kept, nothing is sent on the user's behalf, and writing
 resumes, with focus returned on the surfaces that focus the composer, once the Agent can take
-messages. Terminal states surface the backend notice. Existing history stays visible while a
+messages. Terminal states surface the backend notice. When a message
+request got no answer (`isActiveAgentUnreachable`), the thread says "Cannot reach \<Agent>" with "Check
+again" and leaves the composer open: that is this browser's failure, not the Agent's state (ADR 093). Existing history stays visible while a
 runtime wakes or restarts.
 
 Nothing serves a repo diff, so there is no repo diff viewer, session tools types, or

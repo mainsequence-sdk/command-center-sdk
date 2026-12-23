@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  probeAgentRuntimeServing,
-  resetAgentRuntimeServingState,
-} from "./agent-runtime-serving.js";
-import {
   archiveAgentSessionRequest,
   deleteAgentSessionRequest,
   fetchAgentSessionDetail,
@@ -319,7 +315,6 @@ describe("every request goes through the application's rewrite", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     clearMainSequenceAiResolvedRuntimeAccess();
-    resetAgentRuntimeServingState();
   });
 
   const platformRequests = platformRequestsFor(auth);
@@ -333,21 +328,6 @@ describe("every request goes through the application's rewrite", () => {
       expect(String(url)).toMatch(/^\/__platform__\/api\/v1\//);
     });
     expect(new Set(targets)).toEqual(new Set(["platform"]));
-  });
-
-  it("agent runtime: the readiness check", async () => {
-    const fetchImpl = vi.fn<typeof fetch>(async () => new Response(null, { status: 200 }));
-
-    await probeAgentRuntimeServing({
-      connection,
-      fetchImpl,
-      timeoutMs: 1_000,
-      token: "runtime-token",
-      url: "https://agent.test/rpc/api/chat",
-    });
-
-    expect(fetchImpl.mock.calls[0]?.[0]).toBe("/__agent__/agent.test/rpc/api/chat");
-    expect(targets).toEqual(["agent-runtime"]);
   });
 
   it("agent runtime: the chat request, after runtime access from the platform", async () => {
@@ -450,7 +430,6 @@ describe("with the application's sender, every platform request goes through it"
   afterEach(() => {
     vi.unstubAllGlobals();
     clearMainSequenceAiResolvedRuntimeAccess();
-    resetAgentRuntimeServingState();
   });
 
   it.each(platformRequestsFor({ connection, token: "caller-token" }))(
