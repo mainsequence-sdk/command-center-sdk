@@ -276,9 +276,13 @@ reads.
   names repeat across branches.
 - Write only public routing values. Vite writes every `VITE_*` value into the bundle, and the file
   is in Git.
-- Keys starting with `MAINSEQUENCE_`, and `VITE_COMMAND_CENTER_ORIGIN`, are reserved. The platform
-  sets `VITE_COMMAND_CENTER_ORIGIN` in every Vite build to the Command Center origin that embeds
-  the site; read it as the iframe client's `hostOrigin`.
+- Keys starting with `MAINSEQUENCE_`, `VITE_COMMAND_CENTER_ORIGIN` and
+  `VITE_COMMAND_CENTER_ORIGINS` are reserved. The platform sets both `VITE_` keys in every Vite
+  build. `VITE_COMMAND_CENTER_ORIGINS` lists every Command Center origin that may embed the site,
+  comma-separated and the main one first; read it as the iframe client's `hostOrigins`.
+  `VITE_COMMAND_CENTER_ORIGIN` is the main origin alone; pass it as `hostOrigin` too, for a
+  platform that does not set the list yet. A site that passes only `hostOrigin` opens from the
+  main Command Center address only.
 - Values are literals, and the platform returns only their names, so the file on the branch is
   the record. A changed value reaches the site with the next deploy of a commit that carries it.
 

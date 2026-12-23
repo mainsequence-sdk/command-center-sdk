@@ -56,8 +56,9 @@ VITE_FASTAPI_RELEASES='{"identity":"00000000-0000-4000-8000-000000000001","repor
 npm run build
 ```
 
-When the platform builds the site, it sets `VITE_COMMAND_CENTER_ORIGIN` itself and refuses it in a
-workflow file. The other two values come from `spec.build_environment` in the workflow file of each
+When the platform builds the site, it sets `VITE_COMMAND_CENTER_ORIGIN` itself, and
+`VITE_COMMAND_CENTER_ORIGINS` with every Command Center origin that may embed the site, and
+refuses both in a workflow file. The other two values come from `spec.build_environment` in the workflow file of each
 Environment. Each Environment deploys its own release of every API, with its own UID, so the
 development and production files carry different maps. Delegation does not compare Environments: a
 development build that names a production release reaches production without an error. See

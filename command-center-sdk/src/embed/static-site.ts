@@ -469,7 +469,14 @@ export interface StaticSiteIframeHost {
 
 export interface StaticSiteIframeClientOptions {
   channel: StaticSiteIframeChannel;
-  hostOrigin: string;
+  /** The one Command Center origin that embeds the site. Give this or `hostOrigins`. */
+  hostOrigin?: string;
+  /**
+   * Every Command Center origin that may embed the site: an array, or the comma-separated value
+   * the platform sets as `VITE_COMMAND_CENTER_ORIGINS`. The client answers the one that embeds it.
+   * It takes precedence over `hostOrigin`.
+   */
+  hostOrigins?: string | readonly string[];
   parentWindow: Pick<Window, "postMessage">;
   maxPayloadBytes?: number;
   credentialRequestTimeoutMs?: number;
@@ -1350,6 +1357,22 @@ export function resolveStaticSiteIframeOrigin(url: string): string {
     throw new Error("Static-site iframe URLs must use HTTP or HTTPS.");
   }
   return parsed.origin;
+}
+
+/** The Command Center origins a client accepts, in the order given and without repeats. */
+function resolveStaticSiteIframeHostOrigins(
+  options: Pick<StaticSiteIframeClientOptions, "hostOrigin" | "hostOrigins">,
+): string[] {
+  const listed =
+    typeof options.hostOrigins === "string"
+      ? options.hostOrigins.split(",")
+      : (options.hostOrigins ?? []);
+  const given = listed.map((origin) => origin.trim()).filter(Boolean);
+  if (given.length === 0 && options.hostOrigin !== undefined) given.push(options.hostOrigin);
+  if (given.length === 0) {
+    throw new Error("Static-site iframe clients need the Command Center origin.");
+  }
+  return [...new Set(given.map(resolveStaticSiteIframeOrigin))];
 }
 
 function requireStaticSiteIframeChannel(value: unknown): StaticSiteIframeChannel {
@@ -2830,7 +2853,10 @@ export function createStaticSiteIframeClient(
   options: StaticSiteIframeClientOptions,
 ): StaticSiteIframeClient {
   const channel = requireStaticSiteIframeChannel(options.channel);
-  const hostOrigin = resolveStaticSiteIframeOrigin(options.hostOrigin);
+  const hostOrigins = resolveStaticSiteIframeHostOrigins(options);
+  // The origin of the Command Center that embeds the site. With several allowed origins it is
+  // unknown until that Command Center initializes the client.
+  let hostOrigin: string | null = hostOrigins.length === 1 ? hostOrigins[0] : null;
   const maxPayloadBytes = options.maxPayloadBytes ?? DEFAULT_MAX_PAYLOAD_BYTES;
   const credentialRequestTimeoutMs =
     options.credentialRequestTimeoutMs ?? DEFAULT_CREDENTIAL_TIMEOUT_MS;
@@ -2853,11 +2879,18 @@ export function createStaticSiteIframeClient(
   let currentUserUid: string | null | undefined;
   let credentialLifetime = new AbortController();
 
+  /**
+   * Sends to the embedding Command Center. Until it is known the message is addressed to each
+   * allowed origin: the browser delivers it only when the parent has that origin.
+   */
+  function postToHost(message: StaticSiteIframeMessage): void {
+    for (const origin of hostOrigin ? [hostOrigin] : hostOrigins) {
+      options.parentWindow.postMessage(message, origin);
+    }
+  }
+
   function postPlatformCancel(requestId: string): void {
-    options.parentWindow.postMessage(
-      buildStaticSitePlatformCancelMessage({ channel, requestId }),
-      hostOrigin,
-    );
+    postToHost(buildStaticSitePlatformCancelMessage({ channel, requestId }));
   }
 
   /** Takes the request out of flight or out of the queue; returns whether it was in flight. */
@@ -2890,7 +2923,7 @@ export function createStaticSiteIframeClient(
         pending.reject(new StaticSitePlatformRequestError("unsupported"));
         dispatchPlatformRequests();
       }, platformRequestTimeoutMs);
-      options.parentWindow.postMessage(pending.message, hostOrigin);
+      postToHost(pending.message);
     }
   }
 
@@ -3078,7 +3111,7 @@ export function createStaticSiteIframeClient(
       path: pending.path,
     });
     if (payloadSize(message) <= maxPayloadBytes) {
-      options.parentWindow.postMessage(message, hostOrigin);
+      postToHost(message);
     }
   }
 
@@ -3154,7 +3187,7 @@ export function createStaticSiteIframeClient(
         reject(new StaticSiteFastApiWebSocketError("invalid_request"));
         return;
       }
-      options.parentWindow.postMessage(message, hostOrigin);
+      postToHost(message);
     });
   }
 
@@ -3216,7 +3249,7 @@ export function createStaticSiteIframeClient(
         reject(new StaticSiteFastApiCredentialError("invalid_request"));
         return;
       }
-      options.parentWindow.postMessage(message, hostOrigin);
+      postToHost(message);
     });
     pendingByTarget.set(targetUid, promise);
     void promise.then(
@@ -3314,10 +3347,14 @@ export function createStaticSiteIframeClient(
   const client: StaticSiteIframeClient = {
     announceReady() {
       if (disposed) throw new Error("Static-site iframe client is disposed.");
-      options.parentWindow.postMessage(buildStaticSiteIframeReadyMessage(channel), hostOrigin);
+      postToHost(buildStaticSiteIframeReadyMessage(channel));
     },
     handleMessage(event) {
-      if (disposed || event.origin !== hostOrigin || event.source !== options.parentWindow) {
+      if (
+        disposed ||
+        event.source !== options.parentWindow ||
+        !(hostOrigin ? event.origin === hostOrigin : hostOrigins.includes(event.origin))
+      ) {
         return false;
       }
       if (
@@ -3340,6 +3377,7 @@ export function createStaticSiteIframeClient(
         }
         currentUserUid = nextContext.userUid;
         initialized = true;
+        hostOrigin ??= event.origin;
         options.onContext(nextContext);
         return true;
       }

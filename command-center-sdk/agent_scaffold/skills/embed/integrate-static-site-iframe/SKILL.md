@@ -50,9 +50,13 @@ messages. Wait for the initial `onContext` callback before requesting delegated 
 
 ## Build The Hosted Child Application
 
-1. Read the exact parent origin from `import.meta.env.VITE_COMMAND_CENTER_ORIGIN`. The platform
-   sets it in every Vite build it makes, to the Command Center origin that embeds the site, and
-   refuses it in a workflow file. Set it yourself only for a hosted build you make by hand.
+1. Read the allowed parent origins from `import.meta.env.VITE_COMMAND_CENTER_ORIGINS` and pass
+   them to the client as `hostOrigins`. The platform sets the value in every Vite build it makes:
+   every Command Center origin that may embed the site, comma-separated and the main one first.
+   Also pass `import.meta.env.VITE_COMMAND_CENTER_ORIGIN`, the main origin alone, as `hostOrigin`,
+   for a platform that does not set the list yet. A site that passes only `hostOrigin` opens from
+   the main Command Center address and from no other. The platform refuses both keys in a
+   workflow file. Set them yourself only for a hosted build you make by hand.
 2. Choose one stable, application-specific channel beginning with `mainsequence.`.
 3. Create the client with `createStaticSiteIframeClient` and `window.parent`.
 4. Install the message listener before calling `announceReady()`.

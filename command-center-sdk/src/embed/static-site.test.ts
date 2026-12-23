@@ -522,6 +522,69 @@ describe("static-site iframe client", () => {
     expect(() => client.announceReady()).toThrow("disposed");
   });
 
+  it("answers whichever allowed Command Center embeds it, and only that one afterwards", () => {
+    const main = "https://command-center.example.com";
+    const local = "http://192.168.1.10:5173";
+    const parentWindow = { postMessage: vi.fn() };
+    const onContext = vi.fn();
+    const client = createStaticSiteIframeClient({
+      channel,
+      // The comma-separated form the platform sets as VITE_COMMAND_CENTER_ORIGINS.
+      hostOrigins: `${main}, ${local},${main}`,
+      hostOrigin: "https://ignored.example.com",
+      parentWindow,
+      onContext,
+    });
+    const source = parentWindow as unknown as MessageEventSource;
+    const initialize = buildStaticSiteIframeInitializeMessage({
+      channel,
+      context: { themeId: "main-sequence-space", themeMode: "dark", userUid: "user-1" },
+    });
+
+    // Before a Command Center answers, readiness is addressed to each allowed origin.
+    client.announceReady();
+    expect(parentWindow.postMessage.mock.calls).toEqual([
+      [buildStaticSiteIframeReadyMessage(channel), main],
+      [buildStaticSiteIframeReadyMessage(channel), local],
+    ]);
+
+    expect(
+      client.handleMessage({ origin: "https://wrong.example.com", source, data: initialize }),
+    ).toBe(false);
+    expect(client.handleMessage({ origin: local, source, data: initialize })).toBe(true);
+    expect(onContext).toHaveBeenCalledTimes(1);
+
+    // From then on only the Command Center that initialized the client is its host.
+    expect(client.handleMessage({ origin: main, source, data: initialize })).toBe(false);
+    expect(client.handleMessage({ origin: local, source, data: initialize })).toBe(true);
+    parentWindow.postMessage.mockClear();
+    client.announceReady();
+    expect(parentWindow.postMessage.mock.calls).toEqual([
+      [buildStaticSiteIframeReadyMessage(channel), local],
+    ]);
+    client.dispose();
+  });
+
+  it("needs a Command Center origin, as a list or as one value", () => {
+    const parentWindow = { postMessage: vi.fn() };
+    const create = (host: { hostOrigin?: string; hostOrigins?: string | readonly string[] }) =>
+      createStaticSiteIframeClient({ channel, ...host, parentWindow, onContext: vi.fn() });
+
+    expect(() => create({})).toThrow("need the Command Center origin");
+    expect(() => create({ hostOrigins: " , " })).toThrow("need the Command Center origin");
+    expect(() => create({ hostOrigins: ["ftp://command-center.example.com"] })).toThrow(
+      "HTTP or HTTPS",
+    );
+
+    // An empty list falls back to the single origin, which is what an older platform sets.
+    const client = create({ hostOrigins: "", hostOrigin: "https://command-center.example.com" });
+    client.announceReady();
+    expect(parentWindow.postMessage.mock.calls).toEqual([
+      [buildStaticSiteIframeReadyMessage(channel), "https://command-center.example.com"],
+    ]);
+    client.dispose();
+  });
+
   it("single-flights, caches, and hides credentials behind authenticated fetch", async () => {
     const parentWindow = { postMessage: vi.fn() };
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("ok"));

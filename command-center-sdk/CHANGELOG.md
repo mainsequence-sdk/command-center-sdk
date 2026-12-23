@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.23
+
+Compatibility axes: one additive option on an existing `/embed` function. No export is removed, and
+no contract, iframe protocol message, theme token or stored field changes. Platform rollout: the
+platform sets `VITE_COMMAND_CENTER_ORIGINS` in every Vite build from the same release that lets a
+backend have several Command Center addresses; on an earlier platform the variable is absent and
+the client falls back to `hostOrigin`.
+
+- `createStaticSiteIframeClient` accepts `hostOrigins`: every Command Center origin that may embed
+  the site, as an array or as the comma-separated `VITE_COMMAND_CENTER_ORIGINS` value. Until a
+  Command Center initializes the client, its messages are addressed to each allowed origin and the
+  browser delivers them only to a parent with that origin. From the first valid `initialize` the
+  client answers that origin alone. `hostOrigin` stays and is now optional; one of the two is
+  required, and `hostOrigins` takes precedence when it names an origin.
+- A site that passes only `VITE_COMMAND_CENTER_ORIGIN` as `hostOrigin` keeps working, from the main
+  Command Center address only.
+
 ## 0.5.22
 
 Compatibility axes: two additive entry points, `/guide` and `/guide/react`; two new backend

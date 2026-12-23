@@ -19,7 +19,9 @@ async function run(): Promise<void> {
     getIdentity = () => transport.get("/api/me");
   } else if (mode === "hosted") {
     const hostOrigin = import.meta.env.VITE_COMMAND_CENTER_ORIGIN;
-    if (!hostOrigin || window.parent === window) {
+    // Every Command Center origin that may embed the site; absent on an earlier platform.
+    const hostOrigins = import.meta.env.VITE_COMMAND_CENTER_ORIGINS;
+    if (!(hostOrigins || hostOrigin) || window.parent === window) {
       throw new Error("Hosted transport needs a trusted iframe host and public routing values");
     }
     const releases = parseHostedApiReleases(import.meta.env.VITE_FASTAPI_RELEASES);
@@ -27,6 +29,7 @@ async function run(): Promise<void> {
     const ready = new Promise<void>((resolve) => { contextReady = resolve; });
     const client = createStaticSiteIframeClient({
       channel: "mainsequence.local-api-example",
+      hostOrigins,
       hostOrigin,
       parentWindow: window.parent,
       onContext(context) {

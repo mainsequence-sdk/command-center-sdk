@@ -88,7 +88,8 @@ import { createStaticSiteIframeClient } from "@dev-mainsequence/command-center-s
 
 const client = createStaticSiteIframeClient({
   channel: "mainsequence.report",
-  hostOrigin: "https://command-center.example.com",
+  // Every Command Center origin that may embed the site; `hostOrigin` names a single one.
+  hostOrigins: ["https://command-center.example.com"],
   parentWindow: window.parent,
   onContext: applyPublicContext,
   onFastApiStateChange: renderTransportState,
