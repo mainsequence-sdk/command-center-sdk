@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mainsequence:command-center-sdk:schema:tutorial-progress:v1",
+  "title": "Command Center tutorial progress v1",
+  "description": "What an application's own backend returns for its tutorial progress, from GET <basePath>/ and every POST <basePath>/steps/<step key>/: the steps that have a record, the Organization's for organization steps and the caller's own for user steps. The backend identifies the caller itself; the request never names them.",
+  "type": "object",
+  "required": ["steps"],
+  "additionalProperties": false,
+  "properties": {
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    }
+  },
+  "$defs": {
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "step": {
+      "type": "object",
+      "required": ["key", "scope", "completed_at", "completed_how", "answer", "turned_off"],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "scope": {
+          "enum": ["organization", "user"]
+        },
+        "completed_at": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "completed_how": {
+          "enum": ["recorded", "marked", null]
+        },
+        "answer": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/key"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "turned_off": {
+          "type": "boolean"
+        }
+      },
+      "if": {
+        "type": "object",
+        "properties": {
+          "completed_at": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "completed_how": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "type": "object",
+        "properties": {
+          "completed_how": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$comment": "completed_how is null exactly when completed_at is. turned_off is always the caller's own, on organization steps too. Runtime parsers also refuse a step key listed twice for one scope."
+}

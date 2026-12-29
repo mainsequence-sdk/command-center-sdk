@@ -2,12 +2,16 @@
 
 Thanks for contributing.
 
-This repository owns two public packages: `@dev-mainsequence/command-center-sdk` and
+This repository owns two public npm packages: `@dev-mainsequence/command-center-sdk` and
 `@dev-mainsequence/command-center-ai`, in `command-center-ai/`
 ([SDK ADR 012](./docs/packages/adr/adr-sdk-012-chat-as-a-second-public-package.md)). Command Center AI
 depends on the SDK as a peer; the SDK depends on nothing of it and names it only where its general
 skills and their guides send someone who needs AI capabilities to it. Changes should preserve each
 package's public entrypoints, consumer compatibility, documentation, and package boundary.
+
+It also owns the Python package `mainsequence-command-center`, in `command-center-python/`
+([SDK ADR 021](./docs/packages/adr/adr-sdk-021-python-package-for-backend-contracts.md)), which
+implements the SDK's backend contracts. A contract change updates it in the same pull request.
 
 ## Before You Start
 
@@ -82,6 +86,16 @@ npm run check
 npm run test
 npm run build
 npm --workspace @dev-mainsequence/command-center-sdk run test:package-smoke
+```
+
+If your change affects `command-center-sdk/contracts/`, the parsers in `src/resource/` or
+`src/guide/`, or `command-center-python/`, also run the Python package's checks, with the SDK built:
+
+```bash
+cd command-center-python
+uv sync --all-extras
+uv run ruff check . && uv run ruff format --check . && uv run mypy
+uv run pytest
 ```
 
 If your change affects docs, also run:

@@ -1,0 +1,71 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mainsequence-command-center"
+version = "0.1.0"
+description = "Python models and builders for the Command Center backend contracts."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "LicenseRef-PolyForm-Shield-1.0.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Main Sequence GmbH", email = "dev@main-sequence.io" }]
+keywords = ["command-center", "contracts", "fastapi", "mainsequence", "pydantic"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Typing :: Typed",
+]
+# 2.12 is the first release with `exclude_if`. An earlier one writes `null` for an absent optional
+# field, which the contracts refuse. 2.12.0 warns when it writes a bulk-action selection.
+dependencies = ["pydantic>=2.12.2,<3"]
+
+[project.optional-dependencies]
+fastapi = ["fastapi>=0.121,<1"]
+
+[project.urls]
+Homepage = "https://github.com/mainsequence-sdk/command-center-sdk/tree/main/command-center-python"
+Source = "https://github.com/mainsequence-sdk/command-center-sdk"
+Changelog = "https://github.com/mainsequence-sdk/command-center-sdk/blob/main/command-center-python/CHANGELOG.md"
+Issues = "https://github.com/mainsequence-sdk/command-center-sdk/issues"
+
+[dependency-groups]
+dev = [
+  "httpx>=0.27", # The test client of the oldest supported FastAPI.
+  "httpx2>=2",
+  "jsonschema>=4.23",
+  "mypy>=1.13",
+  "pytest>=8",
+  "referencing>=0.35",
+  "ruff>=0.8",
+  "twine>=7",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mainsequence_command_center"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "README.md", "CHANGELOG.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "UP"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+plugins = ["pydantic.mypy"]

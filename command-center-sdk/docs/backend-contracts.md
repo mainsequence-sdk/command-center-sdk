@@ -12,6 +12,17 @@ Use `contracts/implement-command-center-contract` to implement any existing mani
 another language. More focused workflows live under `contracts/` for resource collections and
 bulk actions. These installed skills consume the published bundle and never redefine or modify it.
 
+## Python backends
+
+Install [`mainsequence-command-center`](https://github.com/mainsequence-sdk/command-center-sdk/blob/main/command-center-python/README.md)
+instead of writing models from the schemas. It has Pydantic models for every contract a backend reads
+or writes, builders for collections, discovery and bulk actions, and optional FastAPI helpers. Its
+tests run the fixtures of this bundle and pass what the models write to the SDK's own parsers.
+
+```bash
+pip install "mainsequence-command-center[fastapi]"
+```
+
 ## Package layout
 
 ```text

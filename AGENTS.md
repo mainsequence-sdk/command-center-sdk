@@ -2,9 +2,13 @@
 
 ## Repository Boundary
 
-- This repository owns two public packages, `@dev-mainsequence/command-center-sdk` and
-  `@dev-mainsequence/command-center-ai` (SDK ADR 012 in `docs/packages/adr/`), with their examples, contracts,
-  documentation, tests, skills, and release tooling.
+- This repository owns two public npm packages, `@dev-mainsequence/command-center-sdk` and
+  `@dev-mainsequence/command-center-ai` (SDK ADR 012 in `docs/packages/adr/`), and one public Python
+  package, `mainsequence-command-center` in `command-center-python/` (SDK ADR 021), with their
+  examples, contracts, documentation, tests, skills, and release tooling.
+- The Python package implements the backend contracts of `command-center-sdk/contracts/` and never
+  defines one. It depends on Pydantic, and on FastAPI only in its `fastapi` extra; never on a
+  library built for one domain or on the platform's SDK.
 - Command Center AI depends on the SDK as a peer. The SDK depends on nothing of it: nothing under
   `command-center-sdk/` may import it or reach into `command-center-ai/`, and only the SDK's two
   general skills and their guides may name `@dev-mainsequence/command-center-ai`, to send someone who
@@ -35,6 +39,9 @@
 - Run package boundary validation, type checking, tests, packed-consumer verification, and package
   size checks before release.
 - Framework-neutral modules must not import React or browser-only code.
+
+- After a change to `command-center-sdk/contracts/`, or to the parsers in `src/resource/` or
+  `src/guide/`, build the SDK and run the tests of `command-center-python/` as its `README.md` says.
 
 ## Compatibility And Storage
 

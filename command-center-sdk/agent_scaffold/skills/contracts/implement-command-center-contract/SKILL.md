@@ -31,6 +31,13 @@ Use a more specific implementation skill when available:
 `$implement-resource-collection-contract`, `$implement-bulk-actions-contract`, or
 `$adapt-resource-backend`.
 
+## In Python, Use The Published Models
+
+A Python consumer installs `mainsequence-command-center` from PyPI (with its `fastapi` extra for
+FastAPI) and uses its models and builders. They implement every contract of the bundle except the
+iframe protocol. Write a model only for a contract the installed version does not have, and still
+prove the application's own responses against the schema.
+
 ## Implement The Existing Wire Shape
 
 1. Compile the declared draft-2020-12 schema without weakening strictness or ignoring references.

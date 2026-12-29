@@ -29,6 +29,7 @@ files.
 - [Local Vite/FastAPI example](./examples/static-site-vite-fastapi/README.md)
 - [Backend contracts](./command-center-sdk/docs/backend-contracts.md)
 - [Extending and releasing](./command-center-sdk/docs/extending-and-releasing.md)
+- [Python package for backends](./command-center-python/README.md)
 - [Command Center AI](./command-center-ai/README.md) and [its guides](./command-center-ai/docs/README.md)
 
 ## Development
@@ -40,9 +41,14 @@ npm test
 npm run docs:build
 ```
 
-The repository publishes two public packages: the SDK and `@dev-mainsequence/command-center-ai`, in `command-center-ai/`
+The repository publishes two public npm packages: the SDK and `@dev-mainsequence/command-center-ai`, in `command-center-ai/`
 ([SDK ADR 012](./docs/packages/adr/adr-sdk-012-chat-as-a-second-public-package.md)). Command Center AI
 depends on the SDK as a peer; the SDK depends on nothing of it and names it only where its general
 skills and their guides send someone who needs AI capabilities to it. Root checks validate each
 package's public boundary and that one-way dependency, compile the consumer fixtures, run package
 tests, build declarations, and enforce size budgets.
+
+It also publishes `mainsequence-command-center` to PyPI, from `command-center-python/`: Python models
+and builders for the backend contracts
+([SDK ADR 021](./docs/packages/adr/adr-sdk-021-python-package-for-backend-contracts.md)). Its checks
+are separate from the npm ones; its README lists them. It has its own license.

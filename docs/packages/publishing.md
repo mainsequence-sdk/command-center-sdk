@@ -1,9 +1,15 @@
 # Publishing and Releases
 
-The repository publishes two public packages: `@dev-mainsequence/command-center-sdk` and
+The repository publishes two public npm packages: `@dev-mainsequence/command-center-sdk` and
 `@dev-mainsequence/command-center-ai` (SDK ADR 012). The release workflow publishes new
 versions in dependency order, the SDK before the chat, skips versions already on npm, and stops at
 the first failure.
+
+It also publishes `mainsequence-command-center` to PyPI (SDK ADR 021), from its own workflow,
+`.github/workflows/command-center-python.yml`. On `main` that workflow tests and builds the package,
+then uploads its version unless PyPI has it, with trusted publishing: the PyPI project trusts this
+repository, that workflow and the GitHub environment `pypi`. To release, update `version` in
+`command-center-python/pyproject.toml`, run `uv lock`, and add the changelog entry.
 
 ## Release flow
 

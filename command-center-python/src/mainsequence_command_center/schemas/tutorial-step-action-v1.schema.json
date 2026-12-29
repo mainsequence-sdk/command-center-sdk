@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mainsequence:command-center-sdk:schema:tutorial-step-action:v1",
+  "title": "Command Center tutorial step action v1",
+  "description": "One action on one tutorial step that an application's own backend receives at POST <basePath>/steps/<step key>/. The step key in the path follows ^[a-z][a-z0-9_]{0,63}$. mark_done completes the step (marked), redo clears its completion and its answer, turn_off and turn_on hide or show it for the caller only, and answer records the answer to the step's question. The response is command-center.tutorial_progress@v1.",
+  "type": "object",
+  "required": [
+    "action",
+    "scope"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "enum": [
+        "mark_done",
+        "turn_off",
+        "turn_on",
+        "redo",
+        "answer"
+      ]
+    },
+    "scope": {
+      "enum": [
+        "organization",
+        "user"
+      ]
+    },
+    "answer": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    }
+  },
+  "if": {
+    "type": "object",
+    "required": [
+      "action"
+    ],
+    "properties": {
+      "action": {
+        "const": "answer"
+      }
+    }
+  },
+  "then": {
+    "type": "object",
+    "required": [
+      "answer"
+    ],
+    "properties": {
+      "answer": {
+        "type": "string"
+      }
+    }
+  },
+  "else": {
+    "type": "object",
+    "not": {
+      "type": "object",
+      "required": [
+        "answer"
+      ],
+      "properties": {
+        "answer": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "$comment": "Who may act on an organization step is the application's own decision."
+}

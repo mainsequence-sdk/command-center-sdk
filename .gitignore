@@ -37,3 +37,10 @@ pnpm-debug.log*
 # Local agent settings
 .agents/
 .claude/settings.local.json
+
+# Python
+__pycache__/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/

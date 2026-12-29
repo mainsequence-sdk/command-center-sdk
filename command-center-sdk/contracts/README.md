@@ -12,6 +12,9 @@ Resolve package paths from the manifest, pin an exact SDK release, register ever
 by `$id`, accept every valid fixture, and reject every invalid fixture. Do not validate against a
 moving branch.
 
+A Python backend can install `mainsequence-command-center`, whose models implement every contract here
+except the iframe protocol, instead of writing its own.
+
 Portable JSON Schema cannot express every cross-field uniqueness and browser-origin rule. Runtime
 parsers additionally enforce unique action IDs and discovery fields, valid resource references,
 and exact iframe origins and windows. For `command-center.static_site_iframe@v1`, runtime checks
