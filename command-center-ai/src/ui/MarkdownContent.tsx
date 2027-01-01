@@ -224,7 +224,8 @@ export const MarkdownContent = memo(function MarkdownContent({
           pre: (props: ComponentPropsWithoutRef<"pre">) => <MarkdownCodeBlock {...props} />,
         }}
       >
-        {content}
+        {/* In Unicode mode a pair is one character. Replace only isolated UTF-16 surrogates. */}
+        {content.replace(/[\uD800-\uDFFF]/gu, "\uFFFD")}
       </ReactMarkdown>
     </div>
   );

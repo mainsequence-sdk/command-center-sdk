@@ -95,6 +95,12 @@ steps, viewport measurements, and drag cleanup. Width stays in memory; no storag
 - assistant-ui's thread, message, and composer primitives; lucide icons; `react-markdown` with
   `remark-gfm`, `rehype-raw`, and `rehype-sanitize`.
 
+## Markdown input
+
+`MarkdownContent` repairs isolated UTF-16 surrogates in the displayed text before
+`rehype-raw` parses it. A later complete streaming update renders the original character.
+Keep raw HTML sanitization enabled after parsing. The saved message stays untouched.
+
 ## Readiness in the Thread
 
 The engine owns runtime access and its re-checks; the thread renders its decision. A selected

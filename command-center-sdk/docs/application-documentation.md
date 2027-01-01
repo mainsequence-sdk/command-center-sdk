@@ -71,6 +71,35 @@ Initialization:
 Use `--skip-install` only when npm installation will be performed separately. The initializer does
 not overwrite a different existing page, script, configuration, or manifest value.
 
+## Dependency checks
+
+The documentation initializer adds two temporary root npm overrides. Applications
+with customized guides can merge these fields into their own `package.json` without
+replacing their pages or rerunning initialization.
+
+```json
+{
+  "scripts": {
+    "audit:dependencies": "npm audit --omit=dev --audit-level=high && npm audit --audit-level=critical"
+  },
+  "overrides": {
+    "@docusaurus/core": { "tinypool": "2.2.0" },
+    "sockjs": { "websocket-driver": "0.8.3" }
+  }
+}
+```
+
+Run `npm install --package-lock-only`, `npm ci`, `npm run audit:dependencies` and
+`npm run build`. Commit both npm files. Use the same audit command on pull requests
+and on a schedule. It fails on high or critical production findings and on critical
+development findings. Review lower severities in the full report.
+
+The pins narrow the change to Docusaurus 3.10.2's optional worker and the documentation
+server's SockJS path. They exceed the parents' declared ranges. Keep documentation
+servers on loopback and build only reviewed content. Remove each pin once its parent
+accepts a patched version and verify the resulting lockfile, worker build and socket
+transport. Conflicting entries stop initialization before it changes files.
+
 ## Mirror the application menu in folders
 
 Use one folder for every visible application-navigation node and one `index.md` in every folder.

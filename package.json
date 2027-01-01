@@ -1,7 +1,7 @@
 {
   "name": "command-center-sdk-repository",
   "private": true,
-  "version": "0.5.23",
+  "version": "0.5.24",
   "type": "module",
   "workspaces": [
     "command-center-sdk",
@@ -28,6 +28,7 @@
     "test": "npm run packages:test",
     "docs:dev": "npm --prefix docs-site run dev",
     "docs:build": "npm --prefix docs-site run build",
-    "docs:serve": "npm --prefix docs-site run serve"
+    "docs:serve": "npm --prefix docs-site run serve",
+    "audit:dependencies": "npm audit --omit=dev --audit-level=high && npm audit --audit-level=critical"
   }
 }

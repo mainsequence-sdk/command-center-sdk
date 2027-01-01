@@ -56,6 +56,8 @@ jobs:
         working-directory: docs-site
         run: npm ci
 
+      - run: npm --prefix docs-site run audit:dependencies
+
       - name: Build docs site
         working-directory: docs-site
         env:

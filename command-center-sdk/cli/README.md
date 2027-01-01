@@ -144,6 +144,10 @@ public `/docs/` route. It copies the versioned template from the packaged
 and never overwrites different existing files or manifest values. Re-running an unchanged
 initialization is idempotent.
 
+The initializer also adds the scoped worker and WebSocket dependency overrides and
+`npm run audit:dependencies`. See the [dependency checks](../docs/application-documentation.md#dependency-checks)
+for existing applications and the criteria for retiring these temporary overrides.
+
 The scaffold keeps `documentation/navigation.json` as the canonical ordered projection of the
 visible application menu. Schema version 2 derives each navigation folder and `index.md` path from
 stable menu IDs, then generates `docs/SUMMARY.md` and `documentation/sidebars.mjs`. Its checks

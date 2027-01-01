@@ -17,7 +17,14 @@ export const DOCUMENTATION_DEV_DEPENDENCIES = Object.freeze({
   "@mdx-js/react": "3.1.1",
 });
 
+// Retire each pin when the corresponding upstream range admits the fixed release.
+export const DOCUMENTATION_OVERRIDES = Object.freeze({
+  "@docusaurus/core": Object.freeze({ tinypool: "2.2.0" }),
+  sockjs: Object.freeze({ "websocket-driver": "0.8.3" }),
+});
+
 export const DOCUMENTATION_SCRIPTS = Object.freeze({
+  "audit:dependencies": "npm audit --omit=dev --audit-level=high && npm audit --audit-level=critical",
   "docs:sync": "node scripts/sync-docs-navigation.mjs",
   "docs:check":
     "node scripts/check-docs-toolchain.mjs && npm run docs:sync -- --check && node scripts/validate-docs.mjs",
@@ -314,6 +321,13 @@ function prepareManifest(original, toolchain, applicationRoot) {
       }
     }
     setExactValue(dependencies, name, value, "devDependencies", applicationRoot);
+  }
+  const overrides = ensureManifestSlot(manifest, "overrides");
+  for (const [parent, pins] of Object.entries(DOCUMENTATION_OVERRIDES)) {
+    const scoped = ensureManifestSlot(overrides, parent);
+    for (const [name, version] of Object.entries(pins)) {
+      setExactValue(scoped, name, version, `overrides.${parent}`, applicationRoot);
+    }
   }
   if (toolchain.addEngine) {
     const engines = ensureManifestSlot(manifest, "engines");

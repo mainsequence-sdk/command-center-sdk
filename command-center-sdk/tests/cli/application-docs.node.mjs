@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   DOCUMENTATION_DEV_DEPENDENCIES,
+  DOCUMENTATION_OVERRIDES,
   DOCUMENTATION_SCRIPTS,
   initializeApplicationDocumentation,
   ApplicationDocsInitError,
@@ -137,6 +138,7 @@ test("initializes, validates, generates, and re-runs the documentation scaffold"
     );
 
     const manifest = JSON.parse(await readFile(join(applicationRoot, "package.json"), "utf8"));
+    assert.deepEqual(manifest.overrides, DOCUMENTATION_OVERRIDES);
     assert.equal(manifest.scripts.build, "npm run build:app && npm run build:docs");
     assert.equal(manifest.scripts["build:app"], "vite build");
     assert.deepEqual(
@@ -391,5 +393,36 @@ test("CLI initializes documentation with JSON evidence", async () => {
     assert.match(await readFile(join(applicationRoot, "documentation", "docusaurus.config.mjs"), "utf8"), /baseUrl: "\/docs\/"/u);
   } finally {
     await rm(applicationRoot, { recursive: true, force: true });
+  }
+});
+
+test("docs init preserves unrelated overrides and refuses conflicting pins before writing", async () => {
+  const root = await fixture("overrides");
+  try {
+    const file = join(root, "package.json");
+    const manifest = JSON.parse(await readFile(file, "utf8"));
+    manifest.overrides = { sockjs: { "websocket-driver": "0.7.5" } };
+    const original = JSON.stringify(manifest);
+    await writeFile(file, original);
+    await assert.rejects(
+      initializeApplicationDocumentation({ applicationDir: root, install: false }),
+      /overrides.sockjs.websocket-driver already exists/u,
+    );
+    assert.equal(await readFile(file, "utf8"), original);
+    await assert.rejects(readFile(join(root, "documentation/package.json")), { code: "ENOENT" });
+
+    manifest.overrides = { sockjs: { uuid: "11.1.1" }, other: "1.2.3" };
+    await writeFile(file, JSON.stringify(manifest));
+    await initializeApplicationDocumentation({ applicationDir: root, install: false });
+    const updated = JSON.parse(await readFile(file, "utf8"));
+    assert.deepEqual(updated.overrides, {
+      "@docusaurus/core": { tinypool: "2.2.0" },
+      sockjs: { uuid: "11.1.1", "websocket-driver": "0.8.3" },
+      other: "1.2.3",
+    });
+    assert.equal(updated.scripts["audit:dependencies"],
+      "npm audit --omit=dev --audit-level=high && npm audit --audit-level=critical");
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });

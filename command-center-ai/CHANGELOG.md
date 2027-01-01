@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.21
+
+The message renderer replaces isolated UTF-16 surrogates before Markdown parsing. Complete
+characters, including emoji, survive. Consumers with older locks should refresh
+`hast-util-raw` and `zod` and check the production dependency tree.
+
+The public API, stylesheet classes, storage keys, installed skills, SDK peer range,
+platform routes and payloads are unchanged. No backend migration is needed.
+
 ## 0.0.20
 
 Compatibility axes: runtime admission behavior; additive npm API (`isActiveAgentUnreachable` on the

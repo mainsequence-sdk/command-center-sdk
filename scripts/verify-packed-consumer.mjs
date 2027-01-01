@@ -162,6 +162,7 @@ packages.forEach((entry) => {
     JSON.stringify({ ...originalManifest, workspaces: undefined, dependencies }, null, 2),
   );
   run("npm", ["install", "--ignore-scripts"], consumerRoot);
+  run("npm", ["audit", "--omit=dev", "--audit-level=high"], consumerRoot);
   run("npm", ["run", "check"], consumerRoot);
   installedNames.forEach((name) => verifyPackedSkills(consumerRoot, name));
   console.log(`Packed consumer verified for ${installedNames.join(" with ")} in ${consumerRoot}.`);

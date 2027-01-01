@@ -1,6 +1,6 @@
 {
   "name": "@dev-mainsequence/command-center-ai",
-  "version": "0.0.20",
+  "version": "0.0.21",
   "private": false,
   "description": "A chat for Main Sequence Agents: the connection to the platform, a session engine, the chat UI, and model provider settings, built on the Command Center SDK.",
   "type": "module",
@@ -82,7 +82,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "typescript": "^5.8.0",
-    "vite": "^8.0.0",
+    "vite": "^8.4.6",
     "vitest": "^4.1.5"
   }
 }
