@@ -30,3 +30,11 @@ Package versions, backend contract versions, iframe protocol versions, and persi
 independent compatibility axes. A release note must identify every affected axis and any required
 backend or consumer rollout order. A chat release also names the SDK range it accepts and the
 platform routes and platform version it expects.
+
+## Dependency checks
+
+Run `npm run audit:dependencies` in the workspace and `npm --prefix docs-site run audit:dependencies`
+for the static documentation build. CI also audits production dependencies in a clean
+consumer of each packed artifact. Existing applications need their own lockfile refresh.
+The documentation generator owns the temporary scoped overrides for the worker and socket
+dependencies. No API, protocol or storage migration accompanies these pins.

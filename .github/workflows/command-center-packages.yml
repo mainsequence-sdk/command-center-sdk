@@ -54,6 +54,7 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
+      - run: npm run audit:dependencies
       - run: npm run public-packages:validate
       - name: Build after the packages it depends on
         run: node scripts/run-public-package-scripts.mjs --package "${{ matrix.package.name }}" build size:check

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.24
+
+Documentation initialization adds scoped npm overrides for the static build worker and
+SockJS driver, plus an `audit:dependencies` script. Conflicting manifest entries fail
+preflight. Existing sites can apply the [migration steps](docs/application-documentation.md#dependency-checks)
+without regenerating authored documentation. No public extension API, protocol, schema,
+theme, persisted field or backend behavior changes.
+
 ## 0.5.23
 
 Compatibility axes: one additive option on an existing `/embed` function. No export is removed, and

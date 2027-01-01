@@ -127,6 +127,14 @@ The package owns `.agents/skills/command-center-ai/` alone: every install prunes
 and records the package version in `PINNED_FROM.txt`, and no other namespace is touched. See the
 [agent scaffold](./agent_scaffold/README.md) and the [CLI](./cli/README.md).
 
+## Dependency maintenance
+
+After an upgrade, check the consuming application's own lockfile with `npm audit --omit=dev`.
+For an older resolution use `npm update --package-lock-only hast-util-raw zod`, reinstall
+with `npm ci` and rerun the audit. Check that the chat's Markdown path resolves parse5
+8.1.1 or later and assistant-ui resolves Zod 4.6.6 or later. A workspace lockfile
+does not control a consuming application's installed versions.
+
 ## Commands
 
 From the repository root:

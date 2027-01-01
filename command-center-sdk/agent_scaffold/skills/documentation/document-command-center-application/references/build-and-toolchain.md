@@ -83,3 +83,12 @@ trees automatically.
    location outside the served `docs/` tree.
 5. Preserve published user-guide URLs with explicit aliases or redirects where required.
 6. Regenerate navigation, validate, build, and exercise old and new deep links deliberately.
+
+## Dependency checks
+
+Run `npm run audit:dependencies` in CI. The initializer scopes tinypool 2.2.0 to
+`@docusaurus/core` and websocket-driver 0.8.3 to `sockjs`. Preserve other overrides
+and resolve conflicts deliberately. For an existing authored guide, merge the
+root manifest changes from the SDK application documentation guide without replacing
+content. Check the lockfile after install and remove each exception when the
+upstream range admits a patched version. Verify builds and local preview again.

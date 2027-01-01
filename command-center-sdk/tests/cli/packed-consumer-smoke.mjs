@@ -277,6 +277,10 @@ try {
     { encoding: "utf8" },
   );
   const docsInitPayload = JSON.parse(docsInit);
+  const docsManifest = JSON.parse(await readFile(join(documentationConsumerRoot, "package.json"), "utf8"));
+  assert.equal(docsManifest.overrides["@docusaurus/core"].tinypool, "2.2.0");
+  assert.equal(docsManifest.overrides.sockjs["websocket-driver"], "0.8.3");
+  assert.match(docsManifest.scripts["audit:dependencies"], /--omit=dev --audit-level=high/u);
   assert.equal(docsInitPayload.docsBaseUrl, "/docs/");
   assert.equal(docsInitPayload.applicationRoot, await realpath(documentationConsumerRoot));
   assert.equal("projectRoot" in docsInitPayload, false);

@@ -36,3 +36,10 @@ docs site configuration changes on `main`.
   base path automatically when built in GitHub Actions.
 - Override the canonical site or base path with `DOCS_SITE_URL` and `DOCS_BASE_URL` when publishing
   somewhere other than the configured GitHub Pages location.
+
+## Dependency checks
+
+Run `npm --prefix docs-site run audit:dependencies`. This package builds static
+documentation and its dependencies are build tools. Keep its temporary scoped
+overrides aligned with the SDK documentation initializer. Use the loopback
+development server and test both optional transports before changing pins.

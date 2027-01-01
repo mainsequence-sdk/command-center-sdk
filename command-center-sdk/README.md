@@ -242,8 +242,10 @@ the packaged `command-center` skill installation still runs.
 From a consuming frontend's Git and npm root, preview and add the official documentation system:
 
 ```bash
+# Preview the docs scripts and scoped dependency overrides
 npx command-center-sdk application docs init --path . --dry-run
 npx command-center-sdk application docs init --path .
+npm run audit:dependencies
 ```
 
 The initializer preserves the application build as `build:app`, adds the `/docs/` end-user guide

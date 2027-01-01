@@ -11,9 +11,12 @@ on:
       - "examples/**"
       - "scripts/**"
       - "docs/packages/**"
+      - "docs-site/package*.json"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/ci.yml"
+  schedule:
+    - cron: "15 9 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -41,6 +44,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - run: npm run audit:dependencies
+      - run: npm --prefix docs-site ci --ignore-scripts --no-audit
+      - run: npm --prefix docs-site run audit:dependencies
+      - run: node --test scripts/docs-dependencies.node.mjs
 
       - name: Check SDK and package boundaries
         run: npm run check
